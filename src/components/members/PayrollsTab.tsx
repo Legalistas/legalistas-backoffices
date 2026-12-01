@@ -3,7 +3,6 @@
 import {
 	CheckCircle2,
 	Clock,
-	DollarSign,
 	FileText,
 	Loader2,
 	Pencil,
@@ -85,12 +84,6 @@ interface Payroll extends Partial<Record<ReciboCampo, string | null>> {
 	conceptos?: Concepto[];
 }
 
-interface Stats {
-	countYear: number;
-	grossYear: string;
-	netYear: string;
-	costYear?: string;
-}
 
 interface ConceptoForm {
 	id?: number;
@@ -182,11 +175,6 @@ export default function PayrollsTab({ userId }: PayrollsTabProps) {
 	const esAdmin = useEsRrhhAdmin();
 	const { documentos, recargar: recargarDocs } = useDocumentos(userId);
 	const [payrolls, setPayrolls] = useState<Payroll[]>([]);
-	const [stats, setStats] = useState<Stats>({
-		countYear: 0,
-		grossYear: "0",
-		netYear: "0",
-	});
 	const [isLoading, setIsLoading] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
 	const [formOpen, setFormOpen] = useState(false);
@@ -200,8 +188,6 @@ export default function PayrollsTab({ userId }: PayrollsTabProps) {
 	const remunerativos = RECIBO_REMUNERATIVOS.filter((c) => conComisiones || c.key !== "commissions");
 
 	const token = session?.user?.accessToken;
-	// El costo (con cargas del empleador) lo ve RR.HH.; la persona ve su neto y bruto.
-	const verCosto = esAdmin && stats.costYear !== undefined;
 
 	const loadPayrolls = async () => {
 		if (!token) return;
@@ -214,7 +200,6 @@ export default function PayrollsTab({ userId }: PayrollsTabProps) {
 			const json = await res.json();
 			setPayrolls(json.data || []);
 			setConComisiones(json.conComisiones === true);
-			setStats(json.stats || { countYear: 0, grossYear: "0", netYear: "0" });
 		} catch {
 			toast.error("Error al cargar recibos");
 		} finally {
@@ -380,46 +365,6 @@ export default function PayrollsTab({ userId }: PayrollsTabProps) {
 
 	return (
 		<div className="space-y-4 py-2">
-			{/* Stats */}
-			<div className={`grid gap-3 ${verCosto ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3"}`}>
-				<div className="rounded-lg border border-blue-500/30 bg-blue-50/50 dark:bg-blue-900/10 p-3">
-					<div className="flex items-center gap-2">
-						<Receipt className="h-4 w-4 text-blue-600" />
-						<span className="text-xs font-medium text-muted-foreground">Recibos del año</span>
-					</div>
-					<p className="text-lg font-bold text-foreground mt-1">{stats.countYear}</p>
-				</div>
-				<div className="rounded-lg border border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-900/10 p-3">
-					<div className="flex items-center gap-2">
-						<DollarSign className="h-4 w-4 text-emerald-600" />
-						<span className="text-xs font-medium text-muted-foreground">Neto acumulado</span>
-					</div>
-					<p className="text-sm font-bold text-foreground mt-1 truncate">
-						{formatMoney(stats.netYear)}
-					</p>
-				</div>
-				<div className="rounded-lg border border-border bg-muted/20 p-3">
-					<div className="flex items-center gap-2">
-						<DollarSign className="h-4 w-4 text-muted-foreground" />
-						<span className="text-xs font-medium text-muted-foreground">Bruto acumulado</span>
-					</div>
-					<p className="text-sm font-bold text-foreground mt-1 truncate">
-						{formatMoney(stats.grossYear)}
-					</p>
-				</div>
-				{verCosto && (
-					<div className="rounded-lg border border-amber-500/30 bg-amber-50/50 dark:bg-amber-900/10 p-3">
-						<div className="flex items-center gap-2">
-							<Wallet className="h-4 w-4 text-amber-600" />
-							<span className="text-xs font-medium text-muted-foreground">Costo del año</span>
-						</div>
-						<p className="text-sm font-bold text-foreground mt-1 truncate">
-							{formatMoney(stats.costYear ?? null)}
-						</p>
-					</div>
-				)}
-			</div>
-
 			<div className="flex items-center justify-between">
 				<div>
 					<p className="text-sm font-medium text-foreground">Historial de recibos</p>
