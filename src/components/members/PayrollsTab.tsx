@@ -195,6 +195,9 @@ export default function PayrollsTab({ userId }: PayrollsTabProps) {
 	const [pagar, setPagar] = useState<number | null>(null);
 	// Recibo abierto en la vista previa (el PDF que arma el sistema).
 	const [verRecibo, setVerRecibo] = useState<Payroll | null>(null);
+	// Solo Ventas y Legales cobran comisiones (lo decide el backend por el área de la ficha).
+	const [conComisiones, setConComisiones] = useState(false);
+	const remunerativos = RECIBO_REMUNERATIVOS.filter((c) => conComisiones || c.key !== "commissions");
 
 	const token = session?.user?.accessToken;
 	// El costo (con cargas del empleador) lo ve RR.HH.; la persona ve su neto y bruto.
@@ -210,6 +213,7 @@ export default function PayrollsTab({ userId }: PayrollsTabProps) {
 			if (!res.ok) throw new Error();
 			const json = await res.json();
 			setPayrolls(json.data || []);
+			setConComisiones(json.conComisiones === true);
 			setStats(json.stats || { countYear: 0, grossYear: "0", netYear: "0" });
 		} catch {
 			toast.error("Error al cargar recibos");
@@ -371,7 +375,7 @@ export default function PayrollsTab({ userId }: PayrollsTabProps) {
 	const totalConceptos = form.conceptos.reduce((s, c) => s + (parseMonto(c.monto) ?? 0), 0);
 	const sumaRecibo = (campos: readonly { key: ReciboCampo }[]) =>
 		campos.reduce((s, { key }) => s + (Number(form.recibo[key]) || 0), 0);
-	const remunerativo = sumaRecibo(RECIBO_REMUNERATIVOS);
+	const remunerativo = sumaRecibo(remunerativos);
 	const noRemunerativo = sumaRecibo(RECIBO_NO_REMUNERATIVOS);
 
 	return (
@@ -505,7 +509,7 @@ export default function PayrollsTab({ userId }: PayrollsTabProps) {
 							</p>
 						</div>
 						{[
-							{ titulo: "Remunerativos", campos: RECIBO_REMUNERATIVOS, total: remunerativo },
+							{ titulo: "Remunerativos", campos: remunerativos, total: remunerativo },
 							{ titulo: "No remunerativos", campos: RECIBO_NO_REMUNERATIVOS, total: noRemunerativo },
 						].map((g) => (
 							<div key={g.titulo} className="space-y-1.5">
