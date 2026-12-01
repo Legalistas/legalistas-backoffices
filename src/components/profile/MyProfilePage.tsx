@@ -16,7 +16,6 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
 	EMPLOYMENT_BY_USER_ENDPOINT,
-	SRT_LAWYER_BY_ID_ENDPOINT,
 	USERS_ENDPOINT,
 } from "@/constant/api-endpoints";
 import ContractsTab from "@/components/members/ContractsTab";
@@ -26,7 +25,7 @@ import LegalSection from "@/components/profile/LegalSection";
 import PersonalInfoSection from "@/components/profile/PersonalInfoSection";
 import ProfileSummary from "@/components/profile/ProfileSummary";
 
-// Mi perfil = who you are: personal data, professional data (SRT lawyers only)
+// Mi perfil = who you are: personal data, professional data (Legal area and lawyers only)
 // and the HR file (only once HR registered the employment). HR tabs are
 // read-only except requesting leaves and attaching their certificate.
 // Hidden since 2026-10-05, same as the HR file (EmployeeHrPage): Mi
@@ -47,6 +46,12 @@ const HR_SECTIONS: Section[] = [
 	{ key: "payrolls", label: "Mis recibos", icon: Receipt, color: "text-amber-600" },
 	{ key: "leaves", label: "Mis licencias", icon: Palmtree, color: "text-emerald-600" },
 ];
+
+// "Datos profesionales" (matrícula, SRT): only the Legal area and lawyers (in-house
+// and representatives). Not "representante" alone: sales reps are representante_ventas.
+// Not GET /lawyers/:userId either: it answers for any user.
+const esLegal = (area: string | null | undefined, roles: string[]) =>
+	/^legal(es)?$/i.test(area?.trim() ?? "") || roles.some((r) => /(abogad|legal)/i.test(r));
 
 const getInitials = (name: string | null | undefined) => {
 	if (!name) return "?";
@@ -99,12 +104,8 @@ export default function MyProfilePage() {
 			fetch(EMPLOYMENT_BY_USER_ENDPOINT(userId), { headers })
 				.then((res) => (res.ok ? res.json() : null))
 				.catch(() => null),
-			// 404 / 403 = not an SRT lawyer.
-			fetch(SRT_LAWYER_BY_ID_ENDPOINT(userId), { headers })
-				.then((res) => (res.ok ? res.json() : null))
-				.catch(() => null),
 		])
-			.then(([userJson, empJson, lawyerJson]) => {
+			.then(([userJson, empJson]) => {
 				if (cancelled || !userJson) return;
 				const u = userJson.data || userJson.user || userJson;
 				if (!u?.id) return;
@@ -118,7 +119,12 @@ export default function MyProfilePage() {
 					roleDisplayName: role?.displayName || null,
 					employment: emp,
 				});
-				setIsLawyer(!!lawyerJson?.lawyer);
+				setIsLawyer(
+					esLegal(
+						emp?.area,
+						(u.roleUser ?? []).map((ru: { role?: { name?: string } }) => ru.role?.name ?? ""),
+					),
+				);
 			})
 			.catch(() => setUser(null))
 			.finally(() => !cancelled && setLoading(false));
