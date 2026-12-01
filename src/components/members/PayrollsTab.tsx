@@ -55,7 +55,21 @@ interface Concepto {
 	} | null;
 }
 
-interface Payroll {
+// Conceptos del recibo de sueldo (el PDF), cargados a mano.
+const RECIBO_REMUNERATIVOS = [
+	{ key: "proportionalPay", label: "Remuneración proporcional" },
+	{ key: "overtimePay", label: "Hora extra" },
+	{ key: "commissions", label: "Comisiones" },
+] as const;
+const RECIBO_NO_REMUNERATIVOS = [
+	{ key: "monotributo", label: "Monotributo" },
+	{ key: "healthInsurance", label: "Obra social" },
+	{ key: "grossIncomeTax", label: "Ingresos brutos" },
+] as const;
+const RECIBO_CAMPOS = [...RECIBO_REMUNERATIVOS, ...RECIBO_NO_REMUNERATIVOS];
+type ReciboCampo = (typeof RECIBO_CAMPOS)[number]["key"];
+
+interface Payroll extends Partial<Record<ReciboCampo, string | null>> {
 	id: number;
 	userId: number;
 	period: string;
@@ -96,8 +110,12 @@ interface FormState {
 	deductions: string;
 	currency: string;
 	notes: string;
+	recibo: Record<ReciboCampo, string>;
 	conceptos: ConceptoForm[];
 }
+
+const reciboForm = (p?: Payroll) =>
+	Object.fromEntries(RECIBO_CAMPOS.map(({ key }) => [key, p?.[key] ?? ""])) as FormState["recibo"];
 
 const currentPeriod = () => {
 	const d = new Date();
@@ -121,6 +139,7 @@ const EMPTY_FORM = (): FormState => ({
 	deductions: "",
 	currency: "ARS",
 	notes: "",
+	recibo: reciboForm(),
 	conceptos: [],
 });
 
@@ -220,6 +239,7 @@ export default function PayrollsTab({ userId }: PayrollsTabProps) {
 			deductions: p.deductions?.toString() || "",
 			currency: p.currency || "ARS",
 			notes: p.notes || "",
+			recibo: reciboForm(p),
 			conceptos: (p.conceptos ?? []).map((c) => ({
 				id: c.id,
 				concepto: c.concepto,
@@ -274,6 +294,9 @@ export default function PayrollsTab({ userId }: PayrollsTabProps) {
 				deductions: form.deductions || null,
 				currency: form.currency,
 				notes: form.notes || null,
+				...Object.fromEntries(
+					RECIBO_CAMPOS.map(({ key }) => [key, form.recibo[key] === "" ? null : Number(form.recibo[key])]),
+				),
 				conceptos,
 			};
 			const url = editingId ? PAYROLL_BY_ID_ENDPOINT(editingId) : PAYROLLS_BY_USER_ENDPOINT(userId);
@@ -345,6 +368,10 @@ export default function PayrollsTab({ userId }: PayrollsTabProps) {
 	};
 
 	const totalConceptos = form.conceptos.reduce((s, c) => s + (parseMonto(c.monto) ?? 0), 0);
+	const sumaRecibo = (campos: readonly { key: ReciboCampo }[]) =>
+		campos.reduce((s, { key }) => s + (Number(form.recibo[key]) || 0), 0);
+	const remunerativo = sumaRecibo(RECIBO_REMUNERATIVOS);
+	const noRemunerativo = sumaRecibo(RECIBO_NO_REMUNERATIVOS);
 
 	return (
 		<div className="space-y-4 py-2">
@@ -488,6 +515,51 @@ export default function PayrollsTab({ userId }: PayrollsTabProps) {
 								placeholder="Observaciones..."
 							/>
 						</div>
+					</div>
+
+					{/* Conceptos del recibo (lo que sale en el PDF) */}
+					<div className="rounded-md border border-border bg-background p-3 space-y-3">
+						<div>
+							<p className="text-xs font-semibold">Conceptos del recibo</p>
+							<p className="text-[11px] text-muted-foreground">
+								Lo que sale en el recibo de sueldo. Vacío = $ 0,00.
+							</p>
+						</div>
+						{[
+							{ titulo: "Remunerativos", campos: RECIBO_REMUNERATIVOS, total: remunerativo },
+							{ titulo: "No remunerativos", campos: RECIBO_NO_REMUNERATIVOS, total: noRemunerativo },
+						].map((g) => (
+							<div key={g.titulo} className="space-y-1.5">
+								<p className="text-[11px] font-medium text-muted-foreground">
+									{g.titulo} · <span className="text-foreground">{formatMoney(g.total, form.currency)}</span>
+								</p>
+								<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+									{g.campos.map(({ key, label }) => (
+										<div key={key} className="space-y-1">
+											<Label htmlFor={`recibo-${key}`} className="text-[11px]">
+												{label}
+											</Label>
+											<Input
+												id={`recibo-${key}`}
+												className="h-8"
+												type="number"
+												step="0.01"
+												min="0"
+												value={form.recibo[key]}
+												onChange={(e) => setF("recibo", { ...form.recibo, [key]: e.target.value })}
+												placeholder="0.00"
+											/>
+										</div>
+									))}
+								</div>
+							</div>
+						))}
+						<p className="text-right text-xs text-muted-foreground">
+							Total del recibo:{" "}
+							<span className="font-semibold text-foreground">
+								{formatMoney(remunerativo + noRemunerativo, form.currency)}
+							</span>
+						</p>
 					</div>
 
 					{/* Conceptos de costo */}
