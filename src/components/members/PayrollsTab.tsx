@@ -106,6 +106,7 @@ interface FormState {
 	payDate: string;
 	grossAmount: string;
 	netAmount: string;
+	// Sin campo en el formulario: se reenvían tal cual para que editar no borre lo que ya tenían.
 	contributions: string;
 	deductions: string;
 	currency: string;
@@ -478,28 +479,6 @@ export default function PayrollsTab({ userId }: PayrollsTabProps) {
 							/>
 						</div>
 						<div className="space-y-1.5">
-							<Label className="text-xs">Aportes</Label>
-							<Input
-								type="number"
-								step="0.01"
-								min="0"
-								value={form.contributions}
-								onChange={(e) => setF("contributions", e.target.value)}
-								placeholder="0.00"
-							/>
-						</div>
-						<div className="space-y-1.5">
-							<Label className="text-xs">Deducciones</Label>
-							<Input
-								type="number"
-								step="0.01"
-								min="0"
-								value={form.deductions}
-								onChange={(e) => setF("deductions", e.target.value)}
-								placeholder="0.00"
-							/>
-						</div>
-						<div className="space-y-1.5">
 							<Label className="text-xs">Moneda</Label>
 							<Input
 								value={form.currency}
@@ -708,14 +687,6 @@ export default function PayrollsTab({ userId }: PayrollsTabProps) {
 												{formatMoney(p.grossAmount, p.currency)}
 											</span>
 										</span>
-										{p.contributions && (
-											<span className="text-muted-foreground">
-												Aportes:{" "}
-												<span className="font-medium text-foreground">
-													{formatMoney(p.contributions, p.currency)}
-												</span>
-											</span>
-										)}
 									</div>
 									<p className="text-[11px] text-muted-foreground mt-0.5">
 										Pago: {formatDate(p.payDate)}
