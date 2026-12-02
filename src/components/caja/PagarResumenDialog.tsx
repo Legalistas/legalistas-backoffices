@@ -86,7 +86,6 @@ export default function PagarResumenDialog({
 	const pendientes = r?.cuotas.filter((c) => c.estado === "PENDIENTE") ?? [];
 	const operables = useMemo(() => (cajas ? cajasOperables(cajas.cajas) : []), [cajas]);
 	const valor = parseMonto(monto);
-	const cargos = r && valor ? Math.round((valor - r.pendiente) * 100) / 100 : 0;
 
 	const pagar = async () => {
 		if (!r || !resumen) return;
@@ -187,11 +186,6 @@ export default function PagarResumenDialog({
 									value={monto}
 									onChange={(e) => setMonto(e.target.value.replace(/[^\d.,]/g, ""))}
 								/>
-								{cargos > 0 && (
-									<p className="text-xs text-muted-foreground">
-										Incluye {formatARS(cargos)} de intereses o cargos del resumen.
-									</p>
-								)}
 							</div>
 							<div className="space-y-2">
 								<Label htmlFor="resumen-fecha">Fecha de pago</Label>
