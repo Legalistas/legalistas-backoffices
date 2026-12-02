@@ -1,66 +1,62 @@
 "use client";
 
-import { Filter, Search, SortAsc, SortDesc } from "lucide-react";
+import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface NotificationFiltersProps {
 	filterType: string;
 	setFilterType: (value: string) => void;
 	sortType: string;
 	setSortType: (value: string) => void;
-	notificationType: string;
-	setNotificationType: (value: string) => void;
 	searchQuery: string;
 	setSearchQuery: (value: string) => void;
 }
 
+/** Toolbar on top of the inbox: search, read state, order. */
 export default function NotificationFilters({
 	filterType,
 	setFilterType,
 	sortType,
 	setSortType,
-	notificationType,
-	setNotificationType,
 	searchQuery,
 	setSearchQuery,
 }: NotificationFiltersProps) {
 	return (
-		<div className="flex flex-col md:flex-row gap-4">
-			<div className="relative flex-1">
-				<Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+		<div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
+			<div className="relative min-w-48 flex-1">
+				<Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
 				<Input
 					placeholder="Buscar notificaciones..."
+					aria-label="Buscar notificaciones"
 					defaultValue={searchQuery}
 					onChange={(e) => setSearchQuery(e.target.value)}
 					className="pl-9"
 				/>
 			</div>
-			<div className="flex flex-wrap gap-2">
-				<div className="w-full sm:w-auto">
-					<select
-						value={notificationType}
-						onChange={(e) => setNotificationType(e.target.value)}
-						className="w-full sm:w-[180px] border rounded px-3 py-2.5 text-sm"
-					>
-						<option value="all">Todos los tipos</option>
-						<option value="crm">CRM</option>
-						<option value="causes">Casos</option>
-						<option value="cause_files">Expedientes</option>
-						<option value="events">Eventos</option>
-						<option value="system">Sistema</option>
-					</select>
-				</div>
-				<div className="w-full sm:w-auto">
-					<select
-						value={sortType}
-						onChange={(e) => setSortType(e.target.value)}
-						className="w-full sm:w-[180px] border rounded px-3 py-2 text-sm flex items-center"
-					>
-						<option value="newest">Más recientes</option>
-						<option value="oldest">Más antiguas</option>
-					</select>
-				</div>
-			</div>
+			<Tabs value={filterType} onValueChange={setFilterType}>
+				<TabsList>
+					<TabsTrigger value="all">Todas</TabsTrigger>
+					<TabsTrigger value="unread">No leídas</TabsTrigger>
+					<TabsTrigger value="read">Leídas</TabsTrigger>
+				</TabsList>
+			</Tabs>
+			<Select value={sortType} onValueChange={setSortType}>
+				<SelectTrigger className="w-40" aria-label="Orden">
+					<SelectValue />
+				</SelectTrigger>
+				<SelectContent>
+					<SelectItem value="newest">Más recientes</SelectItem>
+					<SelectItem value="oldest">Más antiguas</SelectItem>
+				</SelectContent>
+			</Select>
 		</div>
 	);
 }

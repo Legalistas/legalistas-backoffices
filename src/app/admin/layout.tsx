@@ -70,7 +70,8 @@ export default function AdminLayout({
 					<AdminContent>{children}</AdminContent>
 				</SidebarInset>
 			</SidebarProvider>
-			<Toaster />
+			{/* Top toasts (mentions, priority notices) start below the h-14 header so they don't cover the bell. */}
+			<Toaster offset={{ top: 68 }} mobileOffset={{ top: 64 }} />
 		</NotificationProvider>
 	);
 }

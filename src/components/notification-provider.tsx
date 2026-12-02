@@ -1,5 +1,6 @@
 "use client";
 
+import { AlertTriangle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
@@ -12,6 +13,12 @@ import {
 	useState,
 } from "react";
 import { toast } from "sonner";
+import { getCategory, getOrigin, isMention } from "@/components/notifications/notification-categories";
+import {
+	MENTIONS_SUMMARY_TOAST_ID,
+	mentionToastId,
+	showNotificationToast,
+} from "@/components/notifications/notification-toast";
 import {
 	NOTIFICATIONS_ENDPOINT,
 	NOTIFICATIONS_READ_ENDPOINT,
@@ -53,9 +60,10 @@ const NotificationContext = createContext<NotificationContextType | undefined>(
 	undefined,
 );
 
-// Tipos de notificación que deben sonar (@ mención directa a este usuario,
-// ingreso en la Caja contable).
-const SOUND_NOTIFICATION_TYPES = new Set(["nota_crm_mencion", "caja", "cierre_reclamo"]);
+// Suenan: toda @ mención (caso, lead o tarea) y los avisos de Caja.
+// Antes solo sonaba la mención en un lead: las de notas de caso y tareas no.
+const suena = (type: string) =>
+	isMention(type) || type === "caja" || type === "cierre_reclamo";
 
 // Prioritarias (reclamo de una PCL con el plazo de gracia vencido, solo para
 // Contable): mientras no se leen quedan arriba de todo, y avisan con un cartel.
@@ -84,6 +92,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 	// y no hacer sonar el aviso con todo lo que ya existía al cargar la página.
 	const seenNotificationIdsRef = useRef<Set<number> | null>(null);
 	const ringTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	// Un solo <audio> precargado: crear uno por aviso a veces no llegaba a sonar.
+	const audioRef = useRef<HTMLAudioElement | null>(null);
 
 	// Actualizar la referencia cuando cambie el estado
 	useEffect(() => {
@@ -227,35 +237,65 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 						if (ringTimeoutRef.current) clearTimeout(ringTimeoutRef.current);
 						ringTimeoutRef.current = setTimeout(() => setIsRinging(false), 1600);
 
-						if (
-							newUnread.some((n) => SOUND_NOTIFICATION_TYPES.has(n.type))
-						) {
-							new Audio("/notificacion.mp3").play().catch(() => {});
+						if (newUnread.some((n) => suena(n.type)) && audioRef.current) {
+							audioRef.current.currentTime = 0;
+							// Sin un clic previo en la página el navegador lo bloquea; el toast queda igual.
+							audioRef.current.play().catch(() => {});
 						}
 					}
+				}
+				// Menciones: cartel flotante que queda hasta cerrarlo o abrirlo. Las
+				// que ya estaban sin leer al cargar la página van en un solo resumen.
+				const menciones = formattedNotifications.filter(
+					(n: Notification) =>
+						!n.read && isMention(n.type) && !previouslySeen?.has(n.id),
+				);
+				const mencion = getCategory("nota");
+				if (previouslySeen && menciones.length > 0 && menciones.length <= 3) {
+					for (const m of menciones) {
+						const origen = getOrigin(m.type);
+						showNotificationToast({
+							id: mentionToastId(m.id),
+							icon: mencion.icon,
+							iconClass: mencion.soft,
+							title: origen ? `Te mencionaron · ${origen}` : "Te mencionaron",
+							message: m.message,
+							onOpen: () => {
+								markNotificationAsRead(m.id);
+								router.push(m.link ?? "/admin/notifications?categoria=menciones");
+							},
+						});
+					}
+				} else if (menciones.length > 0) {
+					showNotificationToast({
+						id: MENTIONS_SUMMARY_TOAST_ID,
+						icon: mencion.icon,
+						iconClass: mencion.soft,
+						title: "Menciones sin leer",
+						message: `Tenés ${menciones.length === 1 ? "1 mención" : `${menciones.length} menciones`} sin leer.`,
+						onOpen: () => router.push("/admin/notifications?categoria=menciones"),
+						// Al cargar la página es un recordatorio; en vivo (muchas juntas) queda fijo.
+						duration: previouslySeen ? Number.POSITIVE_INFINITY : 10000,
+					});
 				}
 				const urgentes = formattedNotifications.filter(
 					(n: Notification) => esPrioritaria(n) && !previouslySeen?.has(n.id),
 				);
 				if (urgentes.length > 0) {
 					const una = urgentes.length === 1 ? urgentes[0] : null;
-					toast.warning(
-						una ? una.message : `Tenés ${urgentes.length} avisos prioritarios sin leer`,
-						{
-							id: "avisos-prioritarios",
-							position: "top-center",
-							duration: Number.POSITIVE_INFINITY,
-							closeButton: true,
-							action: {
-								label: "Ver",
-								// Abrirlo desde el cartel cuenta como leído: no vuelve a saltar.
-								onClick: () => {
-									if (una) markNotificationAsRead(una.id);
-									router.push(una?.link ?? "/admin/notifications");
-								},
-							},
+					showNotificationToast({
+						id: "avisos-prioritarios",
+						icon: AlertTriangle,
+						iconClass: "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300",
+						title: "Aviso prioritario",
+						message: una ? una.message : `Tenés ${urgentes.length} avisos prioritarios sin leer.`,
+						position: "top-center",
+						// Abrirlo desde el cartel cuenta como leído: no vuelve a saltar.
+						onOpen: () => {
+							if (una) markNotificationAsRead(una.id);
+							router.push(una?.link ?? "/admin/notifications");
 						},
-					);
+					});
 				}
 				seenNotificationIdsRef.current = new Set(
 					formattedNotifications.map((n: Notification) => n.id),
@@ -298,6 +338,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 				),
 			);
 			setUnreadCount((prev) => Math.max(0, prev - 1));
+			toast.dismiss(mentionToastId(id));
 		} catch (error) {
 			console.error("Error marking notification as read:", error);
 		}
@@ -394,6 +435,37 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 			}
 		}
 	}, [session]);
+
+	// Audio precargado y "desbloqueado" con el primer gesto del usuario (Safari
+	// exige un gesto por elemento; Chrome, uno por página).
+	useEffect(() => {
+		const audio = new Audio("/notificacion.mp3");
+		audio.preload = "auto";
+		audioRef.current = audio;
+		const unlock = () => {
+			window.removeEventListener("pointerdown", unlock);
+			window.removeEventListener("keydown", unlock);
+			if (!audio.paused) return; // already playing a notice: it is unlocked
+			audio.muted = true;
+			audio
+				.play()
+				.then(() => {
+					audio.pause();
+					audio.currentTime = 0;
+				})
+				.catch(() => {})
+				.finally(() => {
+					audio.muted = false;
+				});
+		};
+		window.addEventListener("pointerdown", unlock);
+		window.addEventListener("keydown", unlock);
+		return () => {
+			window.removeEventListener("pointerdown", unlock);
+			window.removeEventListener("keydown", unlock);
+			audioRef.current = null;
+		};
+	}, []);
 
 	// Limpiar el timeout de la animación si el provider se desmonta a mitad de camino.
 	useEffect(() => {

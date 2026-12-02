@@ -6,5 +6,10 @@ export const metadata = {
 };
 
 export default function NotificationsRoute() {
-	return <NotificationsPage />;
+	// useSearchParams (?categoria=) needs a Suspense boundary in the App Router.
+	return (
+		<Suspense>
+			<NotificationsPage />
+		</Suspense>
+	);
 }
