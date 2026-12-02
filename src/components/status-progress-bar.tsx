@@ -19,7 +19,8 @@ export function StatusProgressBar({
 
 	return (
 		<div className={cn("w-full", className)}>
-			<div className="flex items-center gap-1">
+			{/* Wraps in a narrow window (split screen) instead of widening the whole case page. */}
+			<div className="flex flex-wrap items-center gap-1">
 				{steps.map((step, index) => {
 					const stepNumber = index + 1;
 					const isCompleted = stepNumber < currentStepNumber;

@@ -371,8 +371,8 @@ export const CaseDetails = ({
 							</div>
 						</div>
 
-						{/* Right: Action buttons */}
-						<div className="flex items-center gap-2 shrink-0">
+						{/* Right: Action buttons (wrap in a narrow window; the card would clip them) */}
+						<div className="flex flex-wrap items-center gap-2 shrink-0">
 							<Button
 								variant="outline"
 								onClick={() => setIsWhatsappModalOpen(true)}

@@ -136,7 +136,8 @@ export const CaseTabs = ({
 
 	return (
 		<Tabs value={tab} onValueChange={handleTabChange} className="w-full">
-			<TabsList className="w-full bg-card text-card-foreground p-2 overflow-x-auto">
+			{/* Narrow window (split screen / second monitor): tabs wrap to more rows, none hidden. */}
+			<TabsList className="w-full group-data-[orientation=horizontal]/tabs:h-auto flex-wrap bg-card text-card-foreground p-2">
 				{TABS.map((t) => (
 					<TabsTrigger key={t.value} value={t.value}>
 						{t.label}
