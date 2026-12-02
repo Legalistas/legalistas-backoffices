@@ -89,11 +89,14 @@ export function useKpiMatrixData(
 			const manualEntries = manualResp?.entries ?? [];
 
 			// ── Extraer valores mensuales del backend ───────────────────
-			// Solo las métricas estratégicas: las operativas se cargan a mano.
+			// Las métricas estratégicas, y de las operativas solo lo que sale de
+			// ellas o de la DB (planilla de Legales, 02/12/2026): el resto se carga a mano.
 			const cierres = ZEROS();
 			const cierresReps = ZEROS();
 			const capitalTotal = ZEROS();
 			const capitalReps = ZEROS();
+			// Users with the representative role, by the month they were created.
+			const repsNuevos = ZEROS();
 
 			// Abogados internos (para las sub-filas por abogado).
 			const internalLawyerNames = new Map<number, string>();
@@ -107,6 +110,7 @@ export function useKpiMatrixData(
 				cierresReps[i] = d.cierres.representantes;
 				capitalTotal[i] = d.cierres.capitalTotal;
 				capitalReps[i] = d.cierres.capitalRepresentantes;
+				repsNuevos[i] = d.representantes.nuevosDelPeriodo;
 
 				for (const lawyer of d.porAbogadoInterno) {
 					internalLawyerNames.set(lawyer.userId, lawyer.name);
@@ -157,16 +161,22 @@ export function useKpiMatrixData(
 
 			const manual = (key: string) => manualByKey.get(key) ?? ZEROS();
 
-			// Total de telegramas = suma de los 3 tipos (calculado).
-			const telegramasTotal = manual("legal_telegrams_alta").map(
-				(_, i) =>
-					(manual("legal_telegrams_alta")[i] ?? 0) +
-					(manual("legal_telegrams_denuncia")[i] ?? 0) +
-					(manual("legal_telegrams_tratamiento")[i] ?? 0),
-			);
+			// ── Ayudas para las filas calculadas ────────────────────────
+			const total = (vs: (number | null)[]) =>
+				vs.slice(0, axis.elapsed).reduce<number>((t, v) => t + (v ?? 0), 0);
+			const sumar = (filas: (number | null)[][]) =>
+				ZEROS().map((_, i) => filas.reduce<number>((t, f) => t + (f[i] ?? 0), 0));
+			const restar = (a: (number | null)[], b: (number | null)[]) =>
+				a.map((v, i) => (v ?? 0) - (b[i] ?? 0));
+			// a / b mes a mes (0 sin denominador), y su acumulado = total(a) / total(b).
+			const cociente = (a: (number | null)[], b: (number | null)[], escala = 1) => ({
+				monthlyValues: a.map((v, i) => (b[i] ? ((v ?? 0) / (b[i] as number)) * escala : 0)),
+				accumulated: total(b) ? (total(a) / total(b)) * escala : 0,
+			});
 
 			// Valores del momento (sin movimiento, negociaciones activas, tasa de
-			// éxito): el acumulado es el último dato, no la suma de los meses.
+			// éxito, causas activas, total de representantes): el acumulado es el
+			// último dato, no la suma de los meses.
 			const ultimo = (vs: (number | null)[]) =>
 				vs.slice(0, axis.elapsed).findLast((v) => v !== null) ?? null;
 
@@ -187,29 +197,134 @@ export function useKpiMatrixData(
 			};
 			const mSinMov60 = cargaManual("casos_sin_mov_60");
 			const mSinMov90 = cargaManual("casos_sin_mov_90");
-			// Mismo dato en "Control del sistema legal" e "Impacto en ingresos".
-			const mIngresosTotal = cargaManual("ingresos_total");
 			const mNegocActivas = cargaManual("negociaciones_activas");
 			const mTasaExito = cargaManual("tasa_exito");
+			const mIngJudiciales = cargaManual("ingresos_judiciales");
+			const mIngSrt = cargaManual("ingresos_srt");
+			const mIngReps = cargaManual("ingresos_reps");
 			const mCobradasInterno = cargaManual("cobradas_interno");
 			const mCobradasReps = cargaManual("cobradas_reps");
+			const mRepsTotal = cargaManual("reps_total");
+			// Ingresos del período = judiciales + SRT (la planilla los desglosa así).
+			const ingresosTotal = sumar([
+				mIngJudiciales.monthlyValues,
+				mIngSrt.monthlyValues,
+			]);
 
-			// Sub-filas por abogado interno (todas comparten la misma lista).
-			const internalLawyersSorted = Array.from(internalLawyerNames.entries())
-				.map(([userId, name]) => ({ userId, name }))
-				.sort((a, b) => a.name.localeCompare(b.name));
-
-			const buildLawyerSubRows = (
-				campo: string,
-				format: "number" | "currency" | "percent" = "number",
+			// ── Por abogado ──────────────────────────────────────────────
+			// Abogados internos activos + quien tenga datos cargados en la clave
+			// (los que dejaron el estudio en el año siguen con sus meses).
+			const personas = (...claves: string[]) => {
+				// The "REPRESENTANTES" user (asistente_legal, a group placeholder) would
+				// duplicate the Representantes row each group already has.
+				const map = new Map(
+					[...internalLawyerNames].filter(
+						([, name]) => name.trim().toLowerCase() !== "representantes",
+					),
+				);
+				for (const k of claves) {
+					for (const [id, u] of manualByKeyUser.get(k) ?? []) map.set(id, u.name);
+				}
+				return Array.from(map, ([userId, name]) => ({ userId, name })).sort(
+					(a, b) => a.name.localeCompare(b.name),
+				);
+			};
+			const dePersona = (sourceKey: string, userId: number) =>
+				manualByKeyUser.get(sourceKey)?.get(userId)?.monthly ?? ZEROS();
+			const abog = (campo: string) => `legal_ajuste_abogado_${campo}`;
+			const filasPersonas = (
+				sourceKey: string,
+				format: "number" | "currency" = "number",
+				foto = false,
 			): KpiMatrixRow[] =>
-				internalLawyersSorted.map((l) => ({
-					key: `${campo}-${l.userId}`,
-					label: l.name,
-					indentLevel: 2,
-					format,
-					...cargaManual(`abogado_${campo}`, l.userId),
-				}));
+				personas(sourceKey).map(({ userId, name }) => {
+					const monthlyValues = dePersona(sourceKey, userId);
+					return {
+						key: `${sourceKey}-${userId}`,
+						label: name,
+						indentLevel: 2,
+						format,
+						editable: true,
+						sourceKey,
+						sourceUserId: userId,
+						monthlyValues,
+						...(foto && { accumulated: ultimo(monthlyValues) }),
+					};
+				});
+			// "Representantes" va primero en cada grupo, como en la planilla.
+			const filaReps = (
+				key: string,
+				fila: Omit<KpiMatrixRow, "key" | "label">,
+			): KpiMatrixRow => ({ key, label: "Representantes", indentLevel: 2, ...fila });
+
+			const reunionesReps = cargaManual("reps_reunionesRealizadas");
+			const ventasReps = cargaManual("reps_cierres");
+			const reunionesSub = [
+				filaReps("reuniones-reps", { format: "number", ...reunionesReps }),
+				...filasPersonas(abog("reunionesRealizadas")),
+			];
+			const ventasSub = [
+				filaReps("ventas-reps", { format: "number", ...ventasReps }),
+				...filasPersonas(abog("cierres")),
+			];
+			const reunionesTotal = sumar(reunionesSub.map((f) => f.monthlyValues));
+			const ventasTotal = sumar(ventasSub.map((f) => f.monthlyValues));
+			// Tasa de conversión = ventas (poderes) / reuniones (videollamadas).
+			const tasaSub: KpiMatrixRow[] = [
+				filaReps("tasa-reps", {
+					format: "percent",
+					...cociente(ventasReps.monthlyValues, reunionesReps.monthlyValues, 100),
+				}),
+				...personas(abog("reunionesRealizadas"), abog("cierres")).map(
+					({ userId, name }): KpiMatrixRow => ({
+						key: `tasa-${userId}`,
+						label: name,
+						indentLevel: 2,
+						format: "percent",
+						...cociente(
+							dePersona(abog("cierres"), userId),
+							dePersona(abog("reunionesRealizadas"), userId),
+							100,
+						),
+					}),
+				),
+			];
+			const ingresosSub = [
+				filaReps("ingresos-reps", { format: "number", ...mIngReps }),
+				...filasPersonas(abog("ingresos")),
+			];
+			// Ticket por abogado: el acumulado es capital total / cierres totales;
+			// los cierres de cada mes salen de capital / ticket.
+			const ticketSub: KpiMatrixRow[] = [
+				filaReps("ticket-reps", {
+					format: "currency",
+					...cociente(capitalReps, cierresReps),
+				}),
+				...filasPersonas(abog("ticketPromedio"), "currency").map((fila) => {
+					const capital = dePersona(abog("capitalCerrado"), fila.sourceUserId as number);
+					const cierresMes = capital.map((c, i) =>
+						fila.monthlyValues[i] ? (c ?? 0) / (fila.monthlyValues[i] as number) : 0,
+					);
+					return { ...fila, accumulated: cociente(capital, cierresMes).accumulated };
+				}),
+			];
+			const causasActivas = cargaManual("causas_activas");
+			const causasActivasReps = cargaManual("reps_causasActivas");
+
+			const telegramasPorTipo: KpiMatrixRow[] = [
+				["tel-denuncia", "Denuncia", "legal_telegrams_denuncia"],
+				["tel-alta", "Alta", "legal_telegrams_alta"],
+				["tel-trat", "Tratamiento", "legal_telegrams_tratamiento"],
+				["tel-otros", "Otros (rechazo)", "legal_telegrams_otros"],
+			].map(([key, label, sourceKey]) => ({
+				key,
+				label,
+				indentLevel: 2,
+				format: "number",
+				editable: true,
+				sourceKey,
+				monthlyValues: manual(sourceKey),
+			}));
 
 			// ── Armar secciones ─────────────────────────────────────────
 			const matrix: KpiMatrixSection[] = [
@@ -292,7 +407,7 @@ export function useKpiMatrixData(
 									key: "casos-total",
 									label: "Cantidad de casos legalistas (ingresos del período)",
 									format: "number",
-									...mIngresosTotal,
+									monthlyValues: ingresosTotal,
 								},
 								{
 									key: "causas-neg",
@@ -324,19 +439,19 @@ export function useKpiMatrixData(
 									key: "ing-casos-nuevos",
 									label: "Ingresos de casos nuevos",
 									format: "number",
-									...mIngresosTotal,
+									monthlyValues: ingresosTotal,
 								},
 								{
 									key: "ing-judiciales",
 									label: "Ingresos judiciales",
 									format: "number",
-									...cargaManual("ingresos_judiciales"),
+									...mIngJudiciales,
 								},
 								{
 									key: "ing-srt",
 									label: "Ingresos SRT",
 									format: "number",
-									...cargaManual("ingresos_srt"),
+									...mIngSrt,
 								},
 								{
 									key: "ing-rafaela",
@@ -348,7 +463,7 @@ export function useKpiMatrixData(
 									key: "ing-reps",
 									label: "Representantes",
 									format: "number",
-									...cargaManual("ingresos_reps"),
+									...mIngReps,
 								},
 							],
 						},
@@ -375,25 +490,27 @@ export function useKpiMatrixData(
 									...cargaManual("cierres_extrajudiciales"),
 								},
 								{
+									// Rafaela = total menos representantes (estratégicas).
 									key: "c-rafa",
 									label: "Cierres Rafaela",
 									format: "number",
-									...cargaManual("cierres_rafaela"),
+									monthlyValues: restar(cierres, cierresReps),
 								},
 								{
 									key: "capital-rafa",
 									label: "Capital Rafaela",
 									format: "currency",
-									...cargaManual("capital_rafaela"),
+									monthlyValues: restar(capitalTotal, capitalReps),
 								},
 								{
 									// Total = Interno + Representantes, con lo cargado a mano en cada una.
 									key: "cobradas",
 									label: "Cantidad de causas cobradas",
 									format: "number",
-									monthlyValues: mCobradasInterno.monthlyValues.map(
-										(v, i) => (v ?? 0) + (mCobradasReps.monthlyValues[i] ?? 0),
-									),
+									monthlyValues: sumar([
+										mCobradasInterno.monthlyValues,
+										mCobradasReps.monthlyValues,
+									]),
 									subRows: [
 										{
 											key: "cobradas-interno",
@@ -418,10 +535,11 @@ export function useKpiMatrixData(
 									...cargaManual("pct_cierres_activas"),
 								},
 								{
+									// Capitales cerrados / cantidad de cierres.
 									key: "ticket-promedio",
 									label: "Ticket promedio por cierre",
 									format: "currency",
-									...cargaManual("ticket_promedio"),
+									...cociente(capitalTotal, cierres),
 								},
 							],
 						},
@@ -430,18 +548,11 @@ export function useKpiMatrixData(
 							label: "Experiencia de cliente",
 							rows: [
 								{
+									// Incluye los reclamos (la fila de reclamos se sacó).
 									key: "consultas-bo",
 									label: "Consultas atendidas por BO",
 									format: "number",
 									...cargaManual("consultas_bo"),
-								},
-								{
-									key: "reclamos-neg",
-									label: "Reclamos recibidos / Comentarios negativos",
-									format: "number",
-									editable: true,
-									sourceKey: "cx_reclamos_negativos",
-									monthlyValues: manual("cx_reclamos_negativos"),
 								},
 								{
 									key: "comentarios-pos-cx",
@@ -461,27 +572,20 @@ export function useKpiMatrixData(
 									key: "reps-total",
 									label: "Total de representantes",
 									format: "number",
-									...cargaManual("reps_total"),
+									...mRepsTotal,
+									accumulated: ultimo(mRepsTotal.monthlyValues),
 								},
 								{
 									key: "reps-nuevos",
 									label: "Cantidad de representantes nuevos",
 									format: "number",
-									...cargaManual("reps_nuevos"),
+									monthlyValues: repsNuevos,
 								},
 								{
 									key: "reuniones-reps",
 									label: "Cantidad de reuniones realizadas con representantes",
 									format: "number",
 									...cargaManual("reuniones_reps"),
-								},
-								{
-									key: "videos-reps",
-									label: "Cantidad de videos de representantes",
-									format: "number",
-									editable: true,
-									sourceKey: "legal_videos_reps",
-									monthlyValues: manual("legal_videos_reps"),
 								},
 							],
 						},
@@ -493,164 +597,79 @@ export function useKpiMatrixData(
 									key: "reuniones-interno",
 									label: "Reuniones",
 									format: "number",
-									monthlyValues: ZEROS(),
-									subRows: buildLawyerSubRows("reunionesRealizadas"),
+									monthlyValues: reunionesTotal,
+									subRows: reunionesSub,
 								},
 								{
 									key: "ventas-por-abogado",
 									label: "Ventas por abogado",
 									format: "number",
-									monthlyValues: ZEROS(),
-									subRows: buildLawyerSubRows("cierres"),
+									monthlyValues: ventasTotal,
+									subRows: ventasSub,
 								},
 								{
 									key: "conversion-interno",
 									label: "Tasa de conversión",
 									format: "percent",
-									monthlyValues: ZEROS(),
-									subRows: buildLawyerSubRows("tasaConversion", "percent"),
+									...cociente(ventasTotal, reunionesTotal, 100),
+									subRows: tasaSub,
 								},
 								{
 									key: "ingresos-por-abogado-interno",
 									label: "Ingresos por abogado interno",
 									format: "number",
-									monthlyValues: ZEROS(),
-									subRows: buildLawyerSubRows("ingresos"),
+									monthlyValues: sumar(ingresosSub.map((f) => f.monthlyValues)),
+									subRows: ingresosSub,
 								},
 								{
+									// Sin total: Representantes se superpone con los internos.
 									key: "capital-interno",
 									label: "Capital cerrado por abogado",
 									format: "currency",
 									monthlyValues: ZEROS(),
-									subRows: buildLawyerSubRows("capitalCerrado", "currency"),
+									subRows: [
+										filaReps("capital-reps", {
+											format: "currency",
+											monthlyValues: capitalReps,
+										}),
+										...filasPersonas(abog("capitalCerrado"), "currency"),
+									],
 								},
 								{
 									key: "ticket-interno",
 									label: "Ticket promedio por abogado",
 									format: "currency",
 									monthlyValues: ZEROS(),
-									subRows: buildLawyerSubRows("ticketPromedio", "currency"),
+									subRows: ticketSub,
 								},
 								{
 									key: "causas-activas-interno",
 									label: "Causas activas asignadas",
 									format: "number",
-									monthlyValues: ZEROS(),
-									subRows: buildLawyerSubRows("causasActivas"),
+									...causasActivas,
+									accumulated: ultimo(causasActivas.monthlyValues),
+									subRows: [
+										filaReps("causas-activas-reps", {
+											format: "number",
+											...causasActivasReps,
+											accumulated: ultimo(causasActivasReps.monthlyValues),
+										}),
+										...filasPersonas(abog("causasActivas"), "number", true),
+									],
 								},
 								{
 									key: "tel-responsables",
 									label: "Telegramas responsables",
 									format: "number",
-									editable: true,
-									sourceKey: "legal_telegrams_responsables",
 									monthlyValues: manual("legal_telegrams_responsables"),
+									subRows: filasPersonas("legal_telegrams_responsables"),
 								},
 								{
 									key: "tel-tipo",
 									label: "Telegramas por tipo (total)",
 									format: "number",
-									monthlyValues: telegramasTotal,
-									subRows: [
-										{
-											key: "tel-denuncia",
-											label: "Denuncia",
-											indentLevel: 2,
-											format: "number",
-											editable: true,
-											sourceKey: "legal_telegrams_denuncia",
-											monthlyValues: manual("legal_telegrams_denuncia"),
-										},
-										{
-											key: "tel-alta",
-											label: "Alta",
-											indentLevel: 2,
-											format: "number",
-											editable: true,
-											sourceKey: "legal_telegrams_alta",
-											monthlyValues: manual("legal_telegrams_alta"),
-										},
-										{
-											key: "tel-trat",
-											label: "Tratamiento",
-											indentLevel: 2,
-											format: "number",
-											editable: true,
-											sourceKey: "legal_telegrams_tratamiento",
-											monthlyValues: manual("legal_telegrams_tratamiento"),
-										},
-									],
-								},
-							],
-						},
-						{
-							key: "equipo-expansion",
-							label: "Equipo y expansión",
-							rows: [
-								{
-									key: "ofertas-laborales",
-									label: "Ofertas laborales",
-									format: "number",
-									monthlyValues: manual("legal_cvs_internos").map(
-										(v, i) => (v ?? 0) + (manual("legal_cvs_reps")[i] ?? 0),
-									),
-									subRows: [
-										{
-											key: "cvs-internos",
-											label: "CVs internos",
-											indentLevel: 2,
-											format: "number",
-											editable: true,
-											sourceKey: "legal_cvs_internos",
-											monthlyValues: manual("legal_cvs_internos"),
-										},
-										{
-											key: "cvs-reps",
-											label: "CVs representantes",
-											indentLevel: 2,
-											format: "number",
-											editable: true,
-											sourceKey: "legal_cvs_reps",
-											monthlyValues: manual("legal_cvs_reps"),
-										},
-									],
-								},
-								{
-									key: "incorporados",
-									label: "Incorporados",
-									format: "number",
-									monthlyValues: manual("legal_incorporados_internos").map(
-										(v, i) =>
-											(v ?? 0) + (manual("legal_incorporados_reps")[i] ?? 0),
-									),
-									subRows: [
-										{
-											key: "inc-internos",
-											label: "Internos",
-											indentLevel: 2,
-											format: "number",
-											editable: true,
-											sourceKey: "legal_incorporados_internos",
-											monthlyValues: manual("legal_incorporados_internos"),
-										},
-										{
-											key: "inc-reps",
-											label: "Representantes",
-											indentLevel: 2,
-											format: "number",
-											editable: true,
-											sourceKey: "legal_incorporados_reps",
-											monthlyValues: manual("legal_incorporados_reps"),
-										},
-									],
-								},
-								{
-									key: "reuniones-expansion",
-									label: "Reuniones del equipo de expansión",
-									format: "number",
-									editable: true,
-									sourceKey: "legal_reuniones_expansion",
-									monthlyValues: manual("legal_reuniones_expansion"),
+									monthlyValues: sumar(telegramasPorTipo.map((f) => f.monthlyValues)),
+									subRows: telegramasPorTipo,
 								},
 							],
 						},
