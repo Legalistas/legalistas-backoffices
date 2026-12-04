@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Hand, Loader2, MessageCircle, Send } from "lucide-react";
+import { Ban, ExternalLink, Hand, Loader2, MessageCircle, Send } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useState } from "react";
@@ -12,9 +12,11 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { POTENCIALES_ENDPOINT } from "@/constant/api-endpoints";
+import { useConfirm } from "@/hooks/useConfirm";
 
 // Bandeja de Potenciales (sprint 4.3): las consultas nuevas que atiende el bot
 // de WhatsApp y las que entran por la app. Tomar = el bot deja de escribir.
+// Rechazar = se cierra como No factible (el bot tampoco escribe más).
 // La conversación se abre en la bandeja de WhatsApp.
 
 interface Potencial {
@@ -59,6 +61,7 @@ export function BandejaPotenciales() {
 	const [hasta, setHasta] = useState("");
 	const [ocupada, setOcupada] = useState<number | null>(null);
 	const [eligiendoRama, setEligiendoRama] = useState<number | null>(null);
+	const { confirm, ConfirmationDialog } = useConfirm();
 
 	const pedir = useCallback(
 		async <T,>(ruta: string, init?: RequestInit): Promise<T> => {
@@ -108,6 +111,17 @@ export function BandejaPotenciales() {
 		} finally {
 			setOcupada(null);
 		}
+	};
+
+	const rechazar = async (p: Potencial) => {
+		const ok = await confirm({
+			title: `Rechazar la consulta de ${p.nombre ?? "esta persona"}`,
+			description:
+				"Queda como No factible y sale de la bandeja. El bot deja de escribir y a la persona no le llega ningún mensaje.",
+			confirmLabel: "Rechazar",
+			variant: "destructive",
+		});
+		if (ok) accion(p.id, "rechazar", undefined, "Rechazada: quedó como No factible.");
 	};
 
 	const enviarAlCrm = (p: Potencial, rama?: string) =>
@@ -235,6 +249,17 @@ export function BandejaPotenciales() {
 													<Hand className="size-4" /> Tomar
 												</Button>
 											) : null}
+											{!p.leadId && (p.estado === "BOT" || p.estado === "DUDOSA" || p.estado === "TOMADA") ? (
+												<Button
+													variant="ghost"
+													size="sm"
+													className="text-destructive hover:text-destructive"
+													disabled={ocupada === p.id}
+													onClick={() => rechazar(p)}
+												>
+													<Ban className="size-4" /> Rechazar
+												</Button>
+											) : null}
 											{!p.leadId && p.contactId ? (
 												eligiendoRama === p.id ? (
 													["LABORAL", "ENFERMEDAD", "TRANSITO"].map((r) => (
@@ -270,6 +295,7 @@ export function BandejaPotenciales() {
 					</Table>
 				</div>
 			)}
+			{ConfirmationDialog}
 		</div>
 	);
 }
