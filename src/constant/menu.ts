@@ -357,8 +357,8 @@ export const MENU_SECTIONS: MenuSection[] = [
         name: "Archivos",
         path: "/admin/file-manager",
         // Cada rol ve su parte del bucket (lo resuelve el backend): abogado
-        // interno y directora legal todo `representantes/`, cada representante su carpeta.
-        roles: [...SUPERADMIN, ASISTENTE_LEGAL, DIRECTORA_AREA_LEGAL, ABOGADO_REPRESENTANTE],
+        // interno, directora legal y Ventas todo `representantes/`, cada representante su carpeta.
+        roles: [...SUPERADMIN, ASISTENTE_LEGAL, DIRECTORA_AREA_LEGAL, ABOGADO_REPRESENTANTE, ...VENTAS],
       },
       {
         // Recursos, Urgencias y Preguntas frecuentes de la app: se editan acá sin publicar la app.
