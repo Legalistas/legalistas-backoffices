@@ -1,12 +1,4 @@
-export { SalesFilters } from "./SalesFilters";
+// Pieces of the old sales report that the sales KPIs reuse (02/12/2026).
 export { StatsCards } from "./StatsCards";
-export { WonLostChart, ChannelDonut, BarChartCard } from "./SalesCharts";
-export { WonLeadsTable } from "./WonLeadsTable";
-export type {
-	SalesFiltersState,
-	SalesStatsResponse,
-	SalesStatsCard,
-	ChartDataItem,
-	MonthlyChartItem,
-	WonLeadPerson,
-} from "./types";
+export { BarChartCard } from "./SalesCharts";
+export type { SalesStatsCard, ChartDataItem } from "./types";

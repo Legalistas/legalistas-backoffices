@@ -16,12 +16,13 @@ import {
 	exportMatrixToPdf,
 } from "@/components/kpis/exportKpiMatrix";
 import ActiveOpportunitiesPanel from "@/components/kpis/ActiveOpportunitiesPanel";
-import CityBreakdownTable from "@/components/kpis/CityBreakdownTable";
 import AccountingKpiGuide from "@/components/kpis/AccountingKpiGuide";
 import KpiMatrix from "@/components/kpis/KpiMatrix";
 import KpiSummary from "@/components/kpis/KpiSummary";
 import ManualKpiPanel from "@/components/kpis/ManualKpiPanel";
 import ProvinceConsultsGrid from "@/components/kpis/ProvinceConsultsGrid";
+import SalesSummaryCards from "@/components/kpis/SalesSummaryCards";
+import WonLeadsByPerson from "@/components/kpis/WonLeadsByPerson";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -458,6 +459,14 @@ export default function KpisPage() {
 						)}
 					</div>
 
+					{/* Ventas: summary cards on top, same period as the board (year, or the month in the weekly view). */}
+					{department === "sales" && (
+						<SalesSummaryCards
+							year={year}
+							month={matrixGranularity === "week" ? month : undefined}
+						/>
+					)}
+
 					<KpiMatrix
 						year={year}
 						sections={active.sections}
@@ -474,14 +483,16 @@ export default function KpisPage() {
 
 					{department === "accounting" && <AccountingKpiGuide />}
 
-					{/* Detalle por ciudad (punto 7.3 del doc): fuera de la planilla
-					    principal, buscable. Solo aplica a Ventas. */}
 					{department === "sales" && (
 						<>
 							{/* Oportunidades activas en vivo + histórico mensual
 							    (doc "KPIs y Reportes de Ventas", puntos 1-3). */}
 							<ActiveOpportunitiesPanel />
-							<CityBreakdownTable year={year} mode={matrixMode} />
+							{/* Replaces the city detail (requerimiento de Ventas, 02/12/2026). */}
+							<WonLeadsByPerson
+								year={year}
+								month={matrixGranularity === "week" ? month : undefined}
+							/>
 							{/* Consultas orgánicas/pagas por provincia (punto 7.4).
 							    Acá en modo lectura; la carga vive en "Cargar valores". */}
 							<ProvinceConsultsGrid year={year} month={month} readOnly />

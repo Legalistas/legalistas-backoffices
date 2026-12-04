@@ -34,6 +34,7 @@ function TrendBadge({ value }: { value: number }) {
 	);
 }
 
+// No "Pendientes" card (Ventas, 02/12/2026): they still count in Total Leads and the rate.
 const cards = [
 	{
 		key: "total" as const,
@@ -46,17 +47,6 @@ const cards = [
 		getTrend: null,
 		subtitle: "Pendientes + Ganadas + Perdidas",
 		subtitleColor: "text-blue-600 dark:text-blue-400",
-	},
-	{
-		key: "pending" as const,
-		label: "Pendientes",
-		color: "border-l-amber-500",
-		icon: Target,
-		iconColor: "text-amber-600",
-		getValue: (d: SalesStatsCard) => d.oportunidadesCreadas,
-		getTrend: (d: SalesStatsCard) => d.tendenciaCreadas,
-		subtitle: null,
-		subtitleColor: "",
 	},
 	{
 		key: "won" as const,
@@ -96,7 +86,7 @@ const cards = [
 
 export function StatsCards({ data }: StatsCardsProps) {
 	return (
-		<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+		<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
 			{cards.map((card) => {
 				const Icon = card.icon;
 				const value = card.getValue(data);

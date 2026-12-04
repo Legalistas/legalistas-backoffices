@@ -97,21 +97,8 @@ export interface SalesProvinceData {
 		conversionRate: number;
 	}>;
 	sinProvincia: { oportunidades: number; ventas: number };
-	rafaela: {
-		oportunidades: number;
-		ventas: number;
-		conversionRate: number;
-		overlapsProvinces: boolean;
-		lawyerId: number | null;
-	};
-	porCiudad: Array<{
-		cityId: number;
-		name: string;
-		provincia: string;
-		oportunidades: number;
-		ventas: number;
-		conversionRate: number;
-	}>;
+	/** Leads with the Rafaela city: a province of its own, not inside Santa Fe. */
+	rafaela: { oportunidades: number; ventas: number; conversionRate: number };
 	totales: { oportunidades: number; ventas: number; conversionRate: number };
 }
 
@@ -384,7 +371,12 @@ export function useSalesKpiMatrix(
 			}
 
 			// ── Filas de provincia ────────────────────────────────────
-			const provinceRows = Array.from(provincesMap.entries())
+			// Rafaela is one more province (Ventas, 02/12/2026): the backend leaves
+			// its leads out of Santa Fe, so the rows add up to the total.
+			const provinceRows = [
+				...Array.from(provincesMap.entries()),
+				["rafaela", { name: "Rafaela", creadas: rafaelaCreadas, ventas: rafaelaVentas }] as const,
+			]
 				.filter(([, p]) => hasData(p.creadas) || hasData(p.ventas))
 				.sort((a, b) => a[1].name.localeCompare(b[1].name));
 
@@ -407,16 +399,6 @@ export function useSalesKpiMatrix(
 						monthlyValues: sinProv,
 					});
 				}
-
-				// Rafaela es un corte de GESTIÓN (oficina propia vs
-				// representantes), no una provincia: se superpone con las filas
-				// de arriba y por eso no suma al total.
-				rows.push({
-					key: `prov-${kind}-rafaela`,
-					label: "Rafaela (gestión propia) — no suma al total",
-					format: "number",
-					monthlyValues: kind === "creadas" ? rafaelaCreadas : rafaelaVentas,
-				});
 
 				return rows;
 			};

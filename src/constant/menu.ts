@@ -1,10 +1,8 @@
 import {
   ArrowRightLeft,
-  BarChart3,
   Bot,
   Bell,
   CalendarDays,
-  ChartArea,
   FileText,
   FlaskConical,
   FolderCog,
@@ -152,12 +150,6 @@ export const MENU_SECTIONS: MenuSection[] = [
         name: "Monitor de Gestión",
         path: "/admin/crm-monitor",
       },
-      {
-        icon: ChartArea,
-        name: "Estadísticas Ventas",
-        path: "/admin/reports/sales",
-        roles: LEGAL_INTERNO,
-      },
 
     ],
   },
@@ -208,12 +200,6 @@ export const MENU_SECTIONS: MenuSection[] = [
         name: "Clientes",
         path: "/admin/customers",
         roles: [...LEGAL_INTERNO, ...VENTAS, DIRECTORA_AREA_MARKETING],
-      },
-      {
-        icon: BarChart3,
-        name: "Reporte de Ventas",
-        path: "/admin/reports/sales",
-        roles: VENTAS,
       },
     ],
   },
