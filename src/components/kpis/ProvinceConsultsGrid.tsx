@@ -62,6 +62,8 @@ interface ProvinceConsultsGridProps {
 	/** 1-12 */
 	month: number;
 	readOnly?: boolean;
+	/** After each save: whoever shows the totals refreshes them. */
+	onSaved?: () => void;
 }
 
 type CellKey = `${number}-${typeof KEY_ORGANICAS | typeof KEY_PAGAS}`;
@@ -70,6 +72,7 @@ export default function ProvinceConsultsGrid({
 	year,
 	month,
 	readOnly = false,
+	onSaved,
 }: ProvinceConsultsGridProps) {
 	const { data: session } = useSession();
 	const token = session?.user?.accessToken;
@@ -213,13 +216,14 @@ export default function ProvinceConsultsGrid({
 						throw new Error(await apiErrorMessage(res, "No se pudo guardar"));
 				}
 				await loadEntries();
+				onSaved?.();
 			} catch (err) {
 				setError(err instanceof Error ? err.message : "Error al guardar");
 			} finally {
 				setSavingCell(null);
 			}
 		},
-		[token, readOnly, drafts, findEntry, start, end, loadEntries],
+		[token, readOnly, drafts, findEntry, start, end, loadEntries, onSaved],
 	);
 
 	// ── Totales ───────────────────────────────────────────────────────

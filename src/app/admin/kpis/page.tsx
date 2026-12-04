@@ -80,6 +80,7 @@ function weekRangeLabel(date: Date): string {
 	return `${pad(monday.getDate())}/${pad(monday.getMonth() + 1)} — ${pad(sunday.getDate())}/${pad(sunday.getMonth() + 1)}/${sunday.getFullYear()}`;
 }
 
+const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const currentYear = new Date().getFullYear();
 const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - i);
 
@@ -315,20 +316,7 @@ export default function KpisPage() {
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
-										{[
-											"Enero",
-											"Febrero",
-											"Marzo",
-											"Abril",
-											"Mayo",
-											"Junio",
-											"Julio",
-											"Agosto",
-											"Septiembre",
-											"Octubre",
-											"Noviembre",
-											"Diciembre",
-										].map((label, i) => (
+										{MESES.map((label, i) => (
 											<SelectItem key={label} value={String(i + 1)}>
 												{label}
 											</SelectItem>
@@ -432,20 +420,7 @@ export default function KpisPage() {
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
-										{[
-											"Enero",
-											"Febrero",
-											"Marzo",
-											"Abril",
-											"Mayo",
-											"Junio",
-											"Julio",
-											"Agosto",
-											"Septiembre",
-											"Octubre",
-											"Noviembre",
-											"Diciembre",
-										].map((label, i) => (
+										{MESES.map((label, i) => (
 											<SelectItem key={label} value={String(i + 1)}>
 												{label}
 											</SelectItem>
@@ -493,9 +468,28 @@ export default function KpisPage() {
 								year={year}
 								month={matrixGranularity === "week" ? month : undefined}
 							/>
-							{/* Consultas orgánicas/pagas por provincia (punto 7.4).
-							    Acá en modo lectura; la carga vive en "Cargar valores". */}
-							<ProvinceConsultsGrid year={year} month={month} readOnly />
+							{/* Consultas orgánicas/pagas por provincia (punto 7.4): Ventas las carga acá
+							    mismo, eligiendo el mes (04/12/2026); también siguen en "Cargar valores". */}
+							<div className="space-y-2">
+								<div className="flex items-center gap-2">
+									<Label htmlFor="kpi-mes-consultas" className="text-xs text-muted-foreground">
+										Mes de las consultas:
+									</Label>
+									<Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
+										<SelectTrigger id="kpi-mes-consultas" className="h-9 w-40">
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											{MESES.map((label, i) => (
+												<SelectItem key={label} value={String(i + 1)}>
+													{label} {year}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</div>
+								<ProvinceConsultsGrid year={year} month={month} onSaved={salesData.refresh} />
+							</div>
 						</>
 					)}
 				</>
