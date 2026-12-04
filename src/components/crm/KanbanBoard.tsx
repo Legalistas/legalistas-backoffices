@@ -52,6 +52,7 @@ import Can from "../auth/Can";
 import { exportLeadsExcel } from "./exportLeadsExcel";
 import KanbanList from "./KanbanList";
 import LostReasonDialog from "./LostReasonDialog";
+import { EMBUDO_FILTROS } from "./embudo";
 
 /** Columna "Perdida" — el backend valida el motivo con este mismo id. */
 const LOST_COLUMN_ID = 10;
@@ -356,6 +357,7 @@ export default function KanbanBoard() {
 			if (yearFilter) params.set("year", yearFilter);
 		}
 		const query = params.toString();
+		sessionStorage.setItem(EMBUDO_FILTROS, query);
 		router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
 	}, [
 		searchQuery,

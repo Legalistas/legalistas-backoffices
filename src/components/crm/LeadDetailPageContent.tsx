@@ -66,6 +66,7 @@ import LeadDocuments from "./LeadDocuments";
 import LeadFormDialog from "./LeadFormDialog";
 import LeadLogDetails from "./LeadLogDetails";
 import LeadNotes from "./LeadNotes";
+import { urlDelEmbudo } from "./embudo";
 import ScheduleMeetingModal from "./ScheduleMeetingModal";
 import {
 	sendStageEmail,
@@ -466,7 +467,7 @@ export default function LeadDetailPageContent({ id }: { id: string }) {
 					<p className="text-muted-foreground">
 						El lead que buscas no existe o ha sido eliminado
 					</p>
-					<Button className="mt-4" onClick={() => router.push("/admin/crm")}>
+					<Button className="mt-4" onClick={() => router.push(urlDelEmbudo())}>
 						Volver al Embudo
 					</Button>
 				</div>
@@ -487,7 +488,7 @@ export default function LeadDetailPageContent({ id }: { id: string }) {
 							size="icon"
 							className="shrink-0 rounded-md shadow-sm"
 							title="Volver"
-							onClick={() => router.push("/admin/crm")}
+							onClick={() => router.push(urlDelEmbudo())}
 						>
 							<ArrowLeft className="h-4 w-4" />
 						</Button>
