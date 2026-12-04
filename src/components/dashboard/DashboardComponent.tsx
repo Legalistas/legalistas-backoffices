@@ -28,7 +28,7 @@ import { SUPERADMIN } from "@/constant/menu";
 import { Role } from "@/constant/user";
 import AccountingDashboard from "./AccountingDashboard";
 import DashboardGreetingHeader from "./DashboardGreetingHeader";
-import EventosPorConfirmar from "./EventosPorConfirmar";
+import VideollamadasPendientes from "./VideollamadasPendientes";
 import { SalesConversion } from "./SalesConversion";
 import { SalesLead } from "./SalesLead";
 import { SalesLocation } from "./SalesLocation";
@@ -826,7 +826,7 @@ function SalesDashboard() {
 			    hacer y los gráficos anchos) y columna lateral, cada una con su alto. */}
 			<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
 				<div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
-					<EventosPorConfirmar />
+					<VideollamadasPendientes />
 					<div className="grid grid-cols-1 gap-6 md:grid-cols-2">
 						<SalesPerformance />
 						<SalesConversion />
