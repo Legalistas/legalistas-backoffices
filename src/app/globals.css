@@ -431,3 +431,91 @@
 	background-color: var(--sidebar-primary);
 	opacity: 0.8;
 }
+/* ── Navidad (components/celebrations/navidad.tsx) ── */
+@keyframes navidad-titilar {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.45;
+	}
+}
+.navidad-foco {
+	animation: navidad-titilar 1.8s ease-in-out infinite;
+}
+
+@keyframes navidad-caer {
+	from {
+		transform: translate3d(0, -6vh, 0) rotate(0deg);
+	}
+	50% {
+		transform: translate3d(var(--vaiven), 50vh, 0) rotate(180deg);
+	}
+	to {
+		transform: translate3d(0, 106vh, 0) rotate(360deg);
+	}
+}
+.navidad-copo {
+	animation: navidad-caer linear infinite;
+}
+
+@keyframes navidad-pop {
+	0% {
+		transform: scale(0) rotate(-25deg);
+	}
+	60% {
+		transform: scale(1.25) rotate(8deg);
+	}
+	100% {
+		transform: scale(1) rotate(0);
+	}
+}
+.navidad-exito svg {
+	transform-origin: 50% 85%;
+	animation: navidad-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes navidad-brillo {
+	0%,
+	100% {
+		transform: scale(1);
+	}
+	50% {
+		transform: scale(1.4);
+	}
+}
+.navidad-estrella {
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: navidad-brillo 1.2s ease-in-out 0.5s infinite;
+}
+
+@keyframes navidad-chispa {
+	from {
+		transform: translate(-50%, -50%) scale(0);
+		opacity: 1;
+	}
+	to {
+		transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1);
+		opacity: 0;
+	}
+}
+.navidad-chispa {
+	position: absolute;
+	left: 50%;
+	top: 45%;
+	animation: navidad-chispa 0.7s ease-out 0.25s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.navidad-foco,
+	.navidad-exito svg,
+	.navidad-estrella {
+		animation: none;
+	}
+	.navidad-copo,
+	.navidad-chispa {
+		display: none;
+	}
+}

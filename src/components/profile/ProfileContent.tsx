@@ -12,8 +12,10 @@ import {
 	Lock,
 	LogOut,
 	Mail,
+	Palette,
 	Shield,
 	Smartphone,
+	Snowflake,
 	Tablet,
 } from "lucide-react";
 import Link from "next/link";
@@ -34,16 +36,18 @@ import {
 	USER_PROFILE_ENDPOINT,
 } from "@/constant/api-endpoints";
 import { Skeleton } from "@/components/ui/skeleton";
+import { enTemporada, useNavidad } from "@/components/celebrations/navidad";
 import { useConfirm } from "@/hooks/useConfirm";
 import { apiErrorMessage } from "@/lib/api-error";
 
 // Configuración = how you use the system. Personal and professional data
 // live in Mi perfil (MyProfilePage).
-type TabId = "security" | "notifications" | "connections";
+type TabId = "security" | "notifications" | "appearance" | "connections";
 
 const TABS: { id: TabId; label: string; icon: React.ElementType }[] = [
 	{ id: "security", label: "Seguridad", icon: Lock },
 	{ id: "notifications", label: "Notificaciones", icon: Bell },
+	{ id: "appearance", label: "Apariencia", icon: Palette },
 	{ id: "connections", label: "Conexiones", icon: Link2 },
 ];
 
@@ -72,6 +76,7 @@ export default function ProfileContent() {
 	const tabParam = searchParams.get("tab");
 	const activeTab: TabId = TABS.some((t) => t.id === tabParam) ? (tabParam as TabId) : "security";
 	const setActiveTab = (id: TabId) => router.replace(`${pathname}?tab=${id}`, { scroll: false });
+	const navidad = useNavidad();
 	const [isLoading, setIsLoading] = useState(false);
 
 	// Password
@@ -565,6 +570,43 @@ export default function ProfileContent() {
 								<p className="text-xs text-muted-foreground">
 									Los avisos de plazos procesales te llegan siempre, aunque apagues los mails o los push.
 									Se guarda al instante y es lo mismo que configurás en la app del celular.
+								</p>
+							</div>
+						</div>
+					)}
+
+					{/* ═══ APPEARANCE ═══ */}
+					{activeTab === "appearance" && (
+						<div className="space-y-6">
+							<div>
+								<h2 className="text-lg font-semibold text-foreground">Apariencia</h2>
+								<p className="text-sm text-muted-foreground mt-1">Cómo se ve el sistema para vos.</p>
+							</div>
+
+							<label
+								htmlFor="adorno-navidad"
+								className="flex items-center justify-between gap-4 p-3 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer"
+							>
+								<div className="flex items-center gap-3">
+									<div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
+										<Snowflake className="h-4 w-4 text-muted-foreground" />
+									</div>
+									<div>
+										<p className="text-sm font-medium text-foreground">Decoración navideña</p>
+										<p className="text-xs text-muted-foreground">
+											Luces arriba, un poco de nieve y un arbolito cuando algo sale bien
+										</p>
+									</div>
+								</div>
+								<Switch id="adorno-navidad" checked={navidad.encendido} onCheckedChange={navidad.setEncendido} />
+							</label>
+
+							<div className="bg-muted/50 rounded-lg p-4">
+								<p className="text-xs text-muted-foreground">
+									{enTemporada()
+										? "Se ve hasta el 6 de enero."
+										: "Se ve del 1 de diciembre al 6 de enero."}{" "}
+									Queda guardado en esta computadora.
 								</p>
 							</div>
 						</div>
