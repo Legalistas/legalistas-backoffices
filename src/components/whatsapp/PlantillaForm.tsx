@@ -27,11 +27,14 @@ const PLACEHOLDER = /\{\{\s*(\d+)\s*\}\}/g;
 export default function PlantillaForm<T>({
 	contactId,
 	telefono,
+	consulta,
 	onEnviado,
 }: {
 	/** Existing conversation; without it, the first message to `telefono`. */
 	contactId?: number;
 	telefono?: string;
+	/** First message to someone who left their number: opens an organic consultation the bot follows. */
+	consulta?: boolean;
 	/** The saved outbound message (or, for a new number, { contactId, message }). */
 	onEnviado: (resultado: T) => void;
 }) {
@@ -74,7 +77,11 @@ export default function PlantillaForm<T>({
 				{
 					method: "POST",
 					headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-					body: JSON.stringify({ contentSid: elegida.sid, variables: valores, ...(contactId ? {} : { phone: telefono }) }),
+					body: JSON.stringify({
+						contentSid: elegida.sid,
+						variables: valores,
+						...(contactId ? {} : { phone: telefono, ...(consulta ? { consulta: true } : {}) }),
+					}),
 				},
 			);
 			const body = await res.json().catch(() => ({}));

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmojiPicker } from "@/components/common/EmojiPicker";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -126,6 +127,9 @@ export default function WhatsappInbox() {
 	// "Nuevo mensaje": first template to a number that never wrote.
 	const [nuevo, setNuevo] = useState(false);
 	const [telefono, setTelefono] = useState("");
+	// Someone who left their number (form, call): the first message opens an organic
+	// consultation the bot follows when they answer (Ventas, 04/12/2026).
+	const [esConsulta, setEsConsulta] = useState(false);
 	const [hilo, setHilo] = useState<Hilo | null>(null);
 	const [verLead, setVerLead] = useState(false);
 	const leadAbierto = conversaciones?.find((c) => c.id === abierta)?.leadId ?? null;
@@ -337,6 +341,7 @@ export default function WhatsappInbox() {
 								title="Nuevo mensaje"
 								onClick={() => {
 									setNuevo(true);
+									setEsConsulta(bandeja === "organicas");
 									setAbierta(null);
 								}}
 							>
@@ -442,7 +447,9 @@ export default function WhatsappInbox() {
 								>
 									<ArrowLeft className="h-4 w-4" />
 								</Button>
-								<p className="text-sm font-semibold text-foreground">Nuevo mensaje</p>
+								<p className="text-sm font-semibold text-foreground">
+									{esConsulta ? "Nueva consulta orgánica" : "Nuevo mensaje"}
+								</p>
 							</div>
 							<div className="flex-1" />
 							<div className="space-y-1 px-3 pt-3">
@@ -457,11 +464,25 @@ export default function WhatsappInbox() {
 									maxLength={40}
 								/>
 							</div>
+							<div className="flex items-start gap-2 px-3 pt-3">
+								<Checkbox
+									id="wa-nuevo-consulta"
+									checked={esConsulta}
+									onCheckedChange={(v) => setEsConsulta(v === true)}
+									className="mt-0.5"
+								/>
+								<label htmlFor="wa-nuevo-consulta" className="text-xs text-muted-foreground">
+									<span className="font-medium text-foreground">Consulta orgánica:</span> dejó su número para que
+									lo contactemos. Queda en Orgánicas y, cuando conteste, sigue el bot.
+								</label>
+							</div>
 							<PlantillaForm<{ contactId: number }>
 								telefono={telefono}
+								consulta={esConsulta}
 								onEnviado={({ contactId }) => {
 									setNuevo(false);
 									setTelefono("");
+									if (esConsulta) setBandeja("organicas");
 									setAbierta(contactId);
 									cargarLista();
 								}}
