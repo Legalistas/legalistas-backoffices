@@ -171,7 +171,8 @@ function EditableCell({
 	};
 
 	const save = async () => {
-		const numValue = Number(draft);
+		// Decimal comma as typed in Argentina ("12,4").
+		const numValue = Number(draft.replace(",", "."));
 		if (Number.isNaN(numValue) || (numValue < 0 && !allowNegative)) {
 			toast.error("Valor inválido");
 			cancel();
@@ -229,8 +230,8 @@ function EditableCell({
 			<td className="border-2 border-amber-500 dark:border-amber-600 p-0 bg-amber-50 dark:bg-amber-950/40 ring-2 ring-amber-200 dark:ring-amber-800/50">
 				<input
 					ref={inputRef}
-					type="number"
-					step="any"
+					type="text"
+					inputMode="decimal"
 					value={draft}
 					onChange={(e) => setDraft(e.target.value)}
 					onKeyDown={(e) => {

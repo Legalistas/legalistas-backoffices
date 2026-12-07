@@ -31,7 +31,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAccountingKpiMatrix } from "@/components/kpis/useAccountingKpiMatrix";
 import { useKpiMatrixData } from "@/components/kpis/useKpiMatrixData";
-import { useMarketingKpiMatrix } from "@/components/kpis/useMarketingKpiMatrix";
+import {
+	MARKETING_NEGOCIOS,
+	type MarketingNegocio,
+	useMarketingKpiMatrix,
+} from "@/components/kpis/useMarketingKpiMatrix";
 import { useSalesKpiMatrix } from "@/components/kpis/useSalesKpiMatrix";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -101,6 +105,8 @@ export default function KpisPage() {
 	const [month, setMonth] = useState<number>(new Date().getMonth() + 1);
 	const [view, setView] = useState<"summary" | "matrix" | "entry">("matrix");
 	const [department, setDepartment] = useState<Department>("legal");
+	// DPTO. MARKETING: one tab per business, same table.
+	const [negocio, setNegocio] = useState<MarketingNegocio>("legalistas");
 	// Granularidad del resumen: mes (default) o semana ISO.
 	const [summaryGranularity, setSummaryGranularity] = useState<
 		"month" | "week"
@@ -153,7 +159,7 @@ export default function KpisPage() {
 	// las requests, pero es aceptable para el MVP.
 	const legalData = useKpiMatrixData(year, matrixMode);
 	const salesData = useSalesKpiMatrix(year, matrixMode);
-	const marketingData = useMarketingKpiMatrix(year, matrixMode);
+	const marketingData = useMarketingKpiMatrix(year, matrixMode, negocio);
 	const accountingData = useAccountingKpiMatrix(year, matrixMode);
 
 	const active =
@@ -165,8 +171,13 @@ export default function KpisPage() {
 					? marketingData
 					: accountingData;
 
-	const departmentLabel =
-		departments.find((d) => d.id === department)?.label ?? "";
+	const departmentLabel = [
+		departments.find((d) => d.id === department)?.label ?? "",
+		department === "marketing" &&
+			MARKETING_NEGOCIOS.find((n) => n.id === negocio)?.label,
+	]
+		.filter(Boolean)
+		.join(" — ");
 
 	return (
 		<div className="p-6 space-y-4">
@@ -381,6 +392,26 @@ export default function KpisPage() {
 								</button>
 							))}
 					</div>
+
+					{department === "marketing" && (
+						<div className="inline-flex rounded-md border border-border bg-muted p-0.5">
+							{MARKETING_NEGOCIOS.map((n) => (
+								<button
+									key={n.id}
+									type="button"
+									onClick={() => setNegocio(n.id)}
+									aria-pressed={negocio === n.id}
+									className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
+										negocio === n.id
+											? "bg-background text-foreground shadow-sm"
+											: "text-muted-foreground hover:text-foreground"
+									}`}
+								>
+									{n.label}
+								</button>
+							))}
+						</div>
+					)}
 
 					{/* Toggle mes/semana + selector de mes (solo relevante en modo semana) */}
 					<div className="flex flex-wrap items-center gap-3 text-sm">

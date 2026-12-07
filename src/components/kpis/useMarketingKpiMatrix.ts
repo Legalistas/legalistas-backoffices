@@ -2,56 +2,40 @@
 
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-	API_BASE_URL,
-	MANUAL_KPIS_ENDPOINT,
-} from "@/constant/api-endpoints";
+import { MANUAL_KPIS_ENDPOINT } from "@/constant/api-endpoints";
 import type {
+	KpiMatrixRow,
 	KpiMatrixSection,
-	KpiResponse,
 	ManualKpiEntry,
 } from "@/types/kpi";
+import { porcentaje, promedio, type Serie, sumar, ultimo } from "./marketingTotals";
 import {
 	blankFuturePeriods,
 	buildPeriodAxis,
 	type PeriodMode,
 } from "./periodMode";
 
-// ─── Response del backend ─────────────────────────────────────────────
+// DPTO. MARKETING as in "Sección Marketing en BackOffice — Especificación
+// para Sistemas" v2 (03/12/2026): one tab per business with the same table,
+// rows in the spec's order. Every figure is loaded by Marketing with the
+// pencil (manual KPIs); the calculated rows are worked out here.
 
-interface ChannelStats {
-	created: number;
-	won: number;
-	conversionRate: number;
-}
+/** Mirrors MARKETING_NEGOCIOS in backend constants/manual-kpis.ts. */
+export const MARKETING_NEGOCIOS = [
+	{ id: "legalistas", label: "Legalistas", prefix: "mkt_" },
+	{ id: "taller", label: "Taller Andereggen", prefix: "mkt_taller_" },
+	{ id: "brixar", label: "Brixar", prefix: "mkt_brixar_" },
+] as const;
 
-interface MarketingData {
-	canales: {
-		instagram: ChannelStats;
-		facebook: ChannelStats;
-		tiktok: ChannelStats;
-		formularios: ChannelStats;
-	};
-	organicos: {
-		consultas: number;
-		ventas: number;
-		conversionRate: number;
-	};
-	totales: {
-		consultas: number;
-		ventas: number;
-		conversionGlobal: number;
-	};
-	breakdown: Array<{
-		channelId: number;
-		name: string;
-		created: number;
-		won: number;
-		conversionRate: number;
-	}>;
-}
+export type MarketingNegocio = (typeof MARKETING_NEGOCIOS)[number]["id"];
 
-// ─── Helpers ──────────────────────────────────────────────────────────
+const CANALES_ORGANICOS = [
+	["wa", "WhatsApp"],
+	["fb", "Facebook"],
+	["ig", "Instagram"],
+	["tt", "TikTok"],
+	["form", "Formularios"],
+] as const;
 
 async function fetchJson<T>(url: string, token: string): Promise<T | null> {
 	try {
@@ -76,13 +60,13 @@ export interface UseMarketingKpiMatrixResult {
 export function useMarketingKpiMatrix(
 	year: number,
 	mode: PeriodMode = { type: "year" },
+	negocio: MarketingNegocio = "legalistas",
 ): UseMarketingKpiMatrixResult {
 	const { data: session } = useSession();
 	const [sections, setSections] = useState<KpiMatrixSection[]>([]);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const axis = useMemo(() => buildPeriodAxis(year, mode), [year, mode]);
-	const ZEROS = axis.zeros;
 
 	const load = useCallback(async () => {
 		const token = session?.user?.accessToken;
@@ -92,467 +76,216 @@ export function useMarketingKpiMatrix(
 		setError(null);
 
 		try {
-			const mktPromises = axis.queries.map((qs) =>
-				fetchJson<KpiResponse<MarketingData>>(
-					`${API_BASE_URL}/kpis/marketing?${qs}`,
-					token,
-				),
-			);
-			const manualPromise = fetchJson<{ entries: ManualKpiEntry[] }>(
+			const resp = await fetchJson<{ entries: ManualKpiEntry[] }>(
 				`${MANUAL_KPIS_ENDPOINT}?area=marketing&from=${axis.from}&to=${axis.to}`,
 				token,
 			);
+			// Without the figures the table would read as all empty months.
+			if (!resp) throw new Error("manual-kpis");
 
-			const [mktResults, manualResp] = await Promise.all([
-				Promise.all(mktPromises),
-				manualPromise,
-			]);
-			const manualEntries = manualResp?.entries ?? [];
-
-			// ── Automáticos por mes ─────────────────────────────────────
-			const consultasOrganicas = ZEROS();
-			const ventasOrganicas = ZEROS();
-			const formulariosRecibidos = ZEROS();
-			const ventasFormularios = ZEROS();
-			const ventasInstagram = ZEROS();
-			const ventasFacebook = ZEROS();
-			const ventasTiktok = ZEROS();
-			const totalConsultas = ZEROS();
-			const totalVentasMarketing = ZEROS();
-			const conversionGlobal = ZEROS();
-
-			for (let i = 0; i < axis.size; i++) {
-				const r = mktResults[i];
-				if (!r?.data) continue;
-				const d = r.data;
-
-				consultasOrganicas[i] = d.organicos.consultas;
-				ventasOrganicas[i] = d.organicos.ventas;
-				formulariosRecibidos[i] = d.canales.formularios.created;
-				ventasFormularios[i] = d.canales.formularios.won;
-				ventasInstagram[i] = d.canales.instagram.won;
-				ventasFacebook[i] = d.canales.facebook.won;
-				ventasTiktok[i] = d.canales.tiktok.won;
-				totalConsultas[i] = d.totales.consultas;
-				totalVentasMarketing[i] = d.totales.ventas;
-				conversionGlobal[i] = d.totales.conversionGlobal;
-			}
-
-			// ── Manuales ────────────────────────────────────────────────
-			const manualByKey = new Map<string, (number | null)[]>();
-			for (const entry of manualEntries) {
+			const prefix =
+				MARKETING_NEGOCIOS.find((n) => n.id === negocio)?.prefix ?? "mkt_";
+			const byKey = new Map<string, Serie>();
+			for (const entry of resp.entries) {
 				// FIX timezone: parseo directo del string YYYY-MM-DD para no caer
 				// en el bug de `new Date(str).getMonth()` que en ART shift a mes previo.
-				const iso = String(entry.periodStart).slice(0, 10);
-				const m = axis.bucketIndex(iso);
+				const m = axis.bucketIndex(String(entry.periodStart).slice(0, 10));
 				if (m < 0) continue;
-				const value = Number(entry.value ?? 0);
-				if (!manualByKey.has(entry.metricKey)) {
-					manualByKey.set(entry.metricKey, ZEROS());
-				}
-				const arr = manualByKey.get(entry.metricKey);
-				if (arr) arr[m] = (arr[m] ?? 0) + value;
+				const serie =
+					byKey.get(entry.metricKey) ?? new Array<number | null>(axis.size).fill(null);
+				serie[m] = (serie[m] ?? 0) + Number(entry.value ?? 0);
+				byKey.set(entry.metricKey, serie);
 			}
-			const manual = (key: string) => manualByKey.get(key) ?? ZEROS();
+			const manual = (campo: string): Serie =>
+				byKey.get(`${prefix}${campo}`) ?? new Array(axis.size).fill(null);
 
-			// Total de contenido = reels + posteos + historia.
-			const totalContenido = manual("mkt_reels").map(
-				(_, i) =>
-					(manual("mkt_reels")[i] ?? 0) +
-					(manual("mkt_posteos")[i] ?? 0) +
-					(manual("mkt_historia")[i] ?? 0),
-			);
+			/** A pencil row; `accumulated` only where the total is not a sum. */
+			const editable = (
+				campo: string,
+				label: string,
+				extra: Partial<KpiMatrixRow> = {},
+			): KpiMatrixRow => ({
+				key: campo,
+				label,
+				format: "number",
+				editable: true,
+				sourceKey: `${prefix}${campo}`,
+				monthlyValues: manual(campo),
+				...extra,
+			});
+			const seguidores = (campo: string, label: string) =>
+				editable(campo, label, { accumulated: ultimo(manual(campo)) });
+			const promedioMensual = (campo: string, label: string) =>
+				editable(campo, label, { accumulated: promedio(manual(campo), 0) });
+			const tasa = (campo: string, label: string) =>
+				editable(campo, label, {
+					format: "percent",
+					accumulated: promedio(manual(campo)),
+				});
 
-			// ── Armar matriz ────────────────────────────────────────────
+			const organico = (tipo: "consultas" | "factibles" | "ventas") =>
+				sumar(...CANALES_ORGANICOS.map(([c]) => manual(`org_${c}_${tipo}`)));
+			const consultasOrganicas = organico("consultas");
+			const factiblesOrganicas = organico("factibles");
+
 			const matrix: KpiMatrixSection[] = [
 				{
 					key: "produccion-contenido",
 					label: "1. Producción de contenido",
 					subSections: [
 						{
-							key: "contenido-main",
+							key: "contenido-publicado",
 							label: "Contenido publicado",
 							rows: [
-								{
-									key: "reels",
-									label: "Reels",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_reels",
-									monthlyValues: manual("mkt_reels"),
-								},
-								{
-									key: "posteos",
-									label: "Posteos estáticos",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_posteos",
-									monthlyValues: manual("mkt_posteos"),
-								},
-								{
-									key: "historia",
-									label: "Historias",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_historia",
-									monthlyValues: manual("mkt_historia"),
-								},
+								editable("reels", "Reels"),
+								editable("posteos", "Diseño (posteos y carruseles)"),
+								editable("historia", "Historias"),
 								{
 									key: "contenido-total",
 									label: "TOTAL contenido",
 									format: "number",
-									monthlyValues: totalContenido,
-								},
-								{
-									key: "blog",
-									label: "Artículos publicados en el blog",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_blog_articulos",
-									monthlyValues: manual("mkt_blog_articulos"),
+									monthlyValues: sumar(
+										manual("reels"),
+										manual("posteos"),
+										manual("historia"),
+									),
 								},
 							],
 						},
 					],
 				},
 				{
-					key: "metricas-performance",
-					label: "2. Métricas de performance",
+					key: "consultas-organicas",
+					label: "2. Consultas orgánicas",
 					subSections: [
+						...CANALES_ORGANICOS.map(([c, canal]) => ({
+							key: `org-${c}`,
+							label: canal,
+							rows: [
+								editable(`org_${c}_consultas`, `Consultas ${canal}`),
+								editable(`org_${c}_factibles`, `Factibles ${canal}`),
+								editable(`org_${c}_ventas`, `Ventas ${canal}`),
+							],
+						})),
 						{
-							key: "consultas-canales",
-							label: "Canales de ingreso",
+							key: "org-total",
+							label: "Total orgánico",
 							rows: [
 								{
-									key: "consultas-organicas",
-									label: "Consultas orgánicas",
+									key: "org-consultas-total",
+									label: "Consultas orgánicas totales",
 									format: "number",
 									monthlyValues: consultasOrganicas,
 								},
 								{
-									key: "ventas-organicas",
-									label: "Total ventas orgánico",
+									key: "org-factibles-total",
+									label: "Factibles orgánicas totales",
 									format: "number",
-									monthlyValues: ventasOrganicas,
+									monthlyValues: factiblesOrganicas,
 								},
 								{
-									key: "ventas-ig",
-									label: "Ventas Instagram",
+									key: "org-ventas-total",
+									label: "Ventas orgánicas totales",
 									format: "number",
-									monthlyValues: ventasInstagram,
+									monthlyValues: organico("ventas"),
 								},
 								{
-									key: "ventas-fb",
-									label: "Ventas Facebook",
-									format: "number",
-									monthlyValues: ventasFacebook,
-								},
-								{
-									key: "ventas-tt",
-									label: "Ventas TikTok",
-									format: "number",
-									monthlyValues: ventasTiktok,
-								},
-								{
-									key: "formularios",
-									label: "Formularios recibidos",
-									format: "number",
-									monthlyValues: formulariosRecibidos,
-								},
-								{
-									key: "ventas-form",
-									label: "Ventas formularios",
-									format: "number",
-									monthlyValues: ventasFormularios,
-								},
-							],
-						},
-						{
-							key: "factibilidad",
-							label: "Factibilidad",
-							rows: [
-								{
-									key: "factibles",
-									label: "Consultas factibles",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_factibles",
-									monthlyValues: manual("mkt_factibles"),
-								},
-								{
-									key: "pct-fact",
-									label: "% Factibilidad global",
+									key: "org-factibilidad",
+									label: "% Factibilidad orgánica",
 									format: "percent",
-									editable: true,
-									sourceKey: "mkt_pct_factibilidad",
-									monthlyValues: manual("mkt_pct_factibilidad"),
-								},
-							],
-						},
-						{
-							key: "paid-media",
-							label: "Paid Media (Brenda)",
-							rows: [
-								{
-									key: "invertido-meta",
-									label: "Invertido en Meta",
-									format: "currency",
-									editable: true,
-									sourceKey: "mkt_invertido_meta",
-									monthlyValues: manual("mkt_invertido_meta"),
-								},
-								{
-									key: "invertido-google",
-									label: "Invertido en Google Ads",
-									format: "currency",
-									editable: true,
-									sourceKey: "mkt_invertido_google_ads",
-									monthlyValues: manual("mkt_invertido_google_ads"),
-								},
-								{
-									key: "consultas-pagas",
-									label: "Consultas pagas",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_consultas_pagas",
-									monthlyValues: manual("mkt_consultas_pagas"),
-								},
-								{
-									key: "cpl",
-									label: "CPL — Costo por lead",
-									format: "currency",
-									editable: true,
-									sourceKey: "mkt_cpl",
-									monthlyValues: manual("mkt_cpl"),
-								},
-								{
-									key: "cpv",
-									label: "Costo por venta",
-									format: "currency",
-									editable: true,
-									sourceKey: "mkt_costo_por_venta",
-									monthlyValues: manual("mkt_costo_por_venta"),
-								},
-							],
-						},
-						{
-							key: "totales-mkt",
-							label: "Totales de marketing",
-							rows: [
-								{
-									key: "total-consultas",
-									label: "Total consultas del período",
-									format: "number",
-									monthlyValues: totalConsultas,
-								},
-								{
-									key: "total-ventas-mkt",
-									label: "Total ventas marketing",
-									format: "number",
-									monthlyValues: totalVentasMarketing,
-								},
-								{
-									key: "conversion-global-mkt",
-									label: "% Conversión global",
-									format: "percent",
-									monthlyValues: conversionGlobal,
+									...porcentaje(factiblesOrganicas, consultasOrganicas),
 								},
 							],
 						},
 					],
 				},
 				{
-					key: "metricas-operativas-mkt",
-					label: "3. Métricas operativas (redes)",
+					key: "consultas-pagas",
+					label: "3. Consultas pagas (SEM / pauta)",
 					subSections: [
 						{
-							key: "instagram",
+							key: "pagas-resultados",
+							label: "Resultados",
+							rows: [
+								editable("consultas_pagas", "Consultas pagas"),
+								editable("factibles_pagas", "Factibles pagas"),
+								editable("ventas_pagas", "Ventas pagas"),
+								{
+									key: "pagas-factibilidad",
+									label: "% Factibilidad",
+									format: "percent",
+									...porcentaje(manual("factibles_pagas"), manual("consultas_pagas")),
+								},
+							],
+						},
+					],
+				},
+				{
+					key: "estadisticas-rrss",
+					label: "4. Estadísticas RRSS",
+					subSections: [
+						{
+							key: "rrss-instagram",
 							label: "Instagram",
 							rows: [
-								{
-									key: "ig-seg",
-									label: "Seguidores",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_ig_seguidores",
-									monthlyValues: manual("mkt_ig_seguidores"),
-								},
-								{
-									key: "ig-alcance",
-									label: "Alcance",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_ig_alcance",
-									monthlyValues: manual("mkt_ig_alcance"),
-								},
-								{
-									key: "ig-inter",
-									label: "Interacciones",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_ig_interacciones",
-									monthlyValues: manual("mkt_ig_interacciones"),
-								},
-								{
-									key: "ig-vis",
-									label: "Visualizaciones",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_ig_visualizaciones",
-									monthlyValues: manual("mkt_ig_visualizaciones"),
-								},
-								{
-									key: "ig-eng",
-									label: "Engagement rate (%)",
-									format: "percent",
-									editable: true,
-									sourceKey: "mkt_ig_engagement",
-									monthlyValues: manual("mkt_ig_engagement"),
-								},
-								{
-									key: "ig-perfil",
-									label: "Visitas al perfil",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_ig_visitas_perfil",
-									monthlyValues: manual("mkt_ig_visitas_perfil"),
-								},
+								seguidores("ig_seguidores", "Seguidores Instagram"),
+								promedioMensual("ig_alcance", "Alcance Instagram"),
+								editable("ig_interacciones", "Interacciones Instagram"),
+								tasa("ig_engagement", "Engagement rate Instagram"),
+								editable("ig_visitas_perfil", "Visitas al perfil Instagram"),
+								tasa("ig_retencion", "% Retención Instagram"),
 							],
 						},
 						{
-							key: "facebook",
+							key: "rrss-facebook",
 							label: "Facebook",
 							rows: [
-								{
-									key: "fb-seg",
-									label: "Seguidores",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_fb_seguidores",
-									monthlyValues: manual("mkt_fb_seguidores"),
-								},
-								{
-									key: "fb-alcance",
-									label: "Alcance",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_fb_alcance",
-									monthlyValues: manual("mkt_fb_alcance"),
-								},
-								{
-									key: "fb-inter",
-									label: "Interacciones",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_fb_interacciones",
-									monthlyValues: manual("mkt_fb_interacciones"),
-								},
-								{
-									key: "fb-vis",
-									label: "Visualizaciones",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_fb_visualizaciones",
-									monthlyValues: manual("mkt_fb_visualizaciones"),
-								},
+								seguidores("fb_seguidores", "Seguidores Facebook"),
+								promedioMensual("fb_alcance", "Espectadores Facebook"),
+								editable("fb_interacciones", "Interacciones Facebook"),
+								editable("fb_visualizaciones", "Visualizaciones Facebook"),
+								tasa("fb_engagement", "Engagement rate Facebook"),
+								editable("fb_visitas_perfil", "Visitas al perfil Facebook"),
+								tasa("fb_retencion", "% Retención Facebook"),
 							],
 						},
 						{
-							key: "tiktok",
+							key: "rrss-tiktok",
 							label: "TikTok",
 							rows: [
-								{
-									key: "tt-seg",
-									label: "Seguidores",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_tt_seguidores",
-									monthlyValues: manual("mkt_tt_seguidores"),
-								},
-								{
-									key: "tt-alcance",
-									label: "Alcance",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_tt_alcance",
-									monthlyValues: manual("mkt_tt_alcance"),
-								},
-								{
-									key: "tt-inter",
-									label: "Interacciones",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_tt_interacciones",
-									monthlyValues: manual("mkt_tt_interacciones"),
-								},
-								{
-									key: "tt-vis",
-									label: "Visualizaciones",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_tt_visualizaciones",
-									monthlyValues: manual("mkt_tt_visualizaciones"),
-								},
+								seguidores("tt_seguidores", "Seguidores TikTok"),
+								promedioMensual("tt_alcance", "Espectadores TikTok"),
+								editable("tt_interacciones", "Interacciones TikTok"),
+								editable("tt_visualizaciones", "Visualizaciones TikTok"),
+								tasa("tt_engagement", "Engagement rate TikTok"),
+								editable("tt_visitas_perfil", "Visitas al perfil TikTok"),
 							],
 						},
+					],
+				},
+				{
+					key: "seo",
+					label: "5. SEO",
+					subSections: [
 						{
-							key: "agustin-tt",
-							label: "Agustín TikTok",
+							key: "seo-google-web",
+							label: "Google y sitio web",
 							rows: [
-								{
-									key: "agus-tt-seg",
-									label: "Seguidores",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_agustin_tt_seguidores",
-									monthlyValues: manual("mkt_agustin_tt_seguidores"),
-								},
-								{
-									key: "agus-tt-vis",
-									label: "Visualizaciones",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_agustin_tt_visualizaciones",
-									monthlyValues: manual("mkt_agustin_tt_visualizaciones"),
-								},
-							],
-						},
-						{
-							key: "seo",
-							label: "SEO",
-							rows: [
-								{
-									key: "seo-pos",
-									label: "Posición media en Google",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_seo_posicion_google",
-									monthlyValues: manual("mkt_seo_posicion_google"),
-								},
-								{
-									key: "seo-clics",
-									label: "Clics totales",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_seo_clics_totales",
-									monthlyValues: manual("mkt_seo_clics_totales"),
-								},
-								{
-									key: "seo-impresiones",
-									label: "Impresiones totales",
-									format: "number",
-									editable: true,
-									sourceKey: "mkt_seo_impresiones",
-									monthlyValues: manual("mkt_seo_impresiones"),
-								},
+								editable("seo_posicion_google", "Posición media en Google", {
+									accumulated: promedio(manual("seo_posicion_google"), 1),
+								}),
+								editable("seo_impresiones", "Impresiones totales"),
+								editable("seo_clics_totales", "Clics totales"),
 								{
 									key: "seo-ctr",
-									label: "CTR frío (%)",
+									label: "CTR frío",
 									format: "percent",
-									editable: true,
-									sourceKey: "mkt_seo_ctr",
-									monthlyValues: manual("mkt_seo_ctr"),
+									...porcentaje(manual("seo_clics_totales"), manual("seo_impresiones")),
 								},
+								editable("seo_visitas", "Visitas"),
+								editable("seo_usuarios_nuevos", "Usuarios nuevos"),
+								editable("blog_articulos", "Blog (artículos publicados)"),
+								editable("seo_usuarios_canal", "Usuarios por canal"),
 							],
 						},
 					],
@@ -562,11 +295,12 @@ export function useMarketingKpiMatrix(
 			setSections(blankFuturePeriods(matrix, axis.elapsed));
 		} catch (err) {
 			console.error("Error loading Marketing KPI matrix:", err);
+			setSections([]);
 			setError("No se pudieron cargar los KPIs de Marketing");
 		} finally {
 			setLoading(false);
 		}
-	}, [session?.user?.accessToken, axis, ZEROS]);
+	}, [session?.user?.accessToken, axis, negocio]);
 
 	useEffect(() => {
 		load();
