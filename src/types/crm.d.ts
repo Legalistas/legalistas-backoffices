@@ -100,6 +100,8 @@ export interface CrmMeeting {
 	token?: string;
 	createdAt: string;
 	updatedAt: string;
+	/** Its entry in the lawyer's calendar (holds the Meet link). */
+	event?: { meetLink: string | null } | null;
 	responsibleLawyer: {
 		id: number;
 		name: string;

@@ -11,8 +11,9 @@ import { MEETING_TYPES } from "@/constant/crm";
 import { shouldBlockAutomaticEmail } from "@/lib/send-stage-email";
 import moment from "moment";
 import "moment/locale/es";
-import type { Lead } from "@/types/crm";
+import type { CrmMeeting, Lead } from "@/types/crm";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DateTimeQuarterInput } from "@/components/ui/datetime-quarter-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,6 +39,10 @@ interface ScheduleMeetingModalProps {
 	onOpenChange: (open: boolean) => void;
 	lead: Lead;
 	onLeadUpdate: (updatedLead: Lead) => void;
+	/** Edits this meeting instead of scheduling a new one. */
+	meeting?: CrmMeeting;
+	/** Extra lawyers to offer (editing: reassign to anyone). */
+	lawyers?: { id: number; name: string }[];
 }
 
 export default function ScheduleMeetingModal({
@@ -45,25 +50,41 @@ export default function ScheduleMeetingModal({
 	onOpenChange,
 	lead,
 	onLeadUpdate,
+	meeting,
+	lawyers = [],
 }: ScheduleMeetingModalProps) {
 	const { data: session } = useSession();
 	const router = useRouter();
-	const [meetingType, setMeetingType] = useState<string>("VIDEO_CALL");
-	const [selectedLawyer, setSelectedLawyer] = useState<string>(
-		String(lead.responsibleLawyerId || lead.internalLawyerId || ""),
+	const [meetingType, setMeetingType] = useState<string>(
+		meeting?.type ?? "VIDEO_CALL",
 	);
-	const [meetingDateTime, setMeetingDateTime] = useState("");
-	const [meetLink, setMeetLink] = useState("");
-	const [notes, setNotes] = useState("");
+	const [selectedLawyer, setSelectedLawyer] = useState<string>(
+		String(
+			meeting?.responsibleLawyerId ||
+				lead.responsibleLawyerId ||
+				lead.internalLawyerId ||
+				"",
+		),
+	);
+	// The meeting keeps Argentine time in a UTC field: read it back as UTC.
+	const [meetingDateTime, setMeetingDateTime] = useState(
+		meeting ? moment.utc(meeting.date).format("YYYY-MM-DDTHH:mm") : "",
+	);
+	const [meetLink, setMeetLink] = useState(meeting?.event?.meetLink ?? "");
+	const [notes, setNotes] = useState(meeting?.note ?? "");
+	// Off by default: re-notifying on every edit is what editing avoids.
+	const [notifyClient, setNotifyClient] = useState(false);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	const availableLawyers = [
-		...(lead.responsibleLawyer ? [lead.responsibleLawyer] : []),
-		...(lead.internalLawyer &&
-		lead.internalLawyer.id !== lead.responsibleLawyerId
-			? [lead.internalLawyer]
-			: []),
-	];
+		lead.responsibleLawyer,
+		lead.internalLawyer,
+		meeting?.responsibleLawyer,
+		...lawyers,
+	].filter(
+		(l, i, all): l is { id: number; name: string } =>
+			!!l && all.findIndex((o) => o?.id === l.id) === i,
+	);
 
 	const handleScheduleMeeting = async () => {
 		if (!meetingDateTime || !selectedLawyer || !meetingType) {
@@ -73,38 +94,53 @@ export default function ScheduleMeetingModal({
 
 		setIsSubmitting(true);
 
+		const fields = {
+			meetingType,
+			lawyerId: Number(selectedLawyer),
+			scheduledAt: meetingDateTime,
+			notes,
+			meetLink:
+				meetingType === "VIDEO_CALL" && meetLink.trim() ? meetLink.trim() : null,
+		};
+
 		try {
-			const response = await fetch(`${LEADS_ENDPOINT}/${lead.id}/meetings`, {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					Authorization: `Bearer ${session?.user?.accessToken}`,
+			const response = await fetch(
+				meeting
+					? `${LEADS_ENDPOINT}/${lead.id}/meetings/${meeting.id}`
+					: `${LEADS_ENDPOINT}/${lead.id}/meetings`,
+				{
+					method: meeting ? "PATCH" : "POST",
+					headers: {
+						"Content-Type": "application/json",
+						Authorization: `Bearer ${session?.user?.accessToken}`,
+					},
+					body: JSON.stringify(
+						meeting
+							? { ...fields, notifyClient }
+							: {
+									...fields,
+									leadId: lead.id,
+									userId: Number(session?.user?.id),
+									customerId: lead.userId,
+								},
+					),
 				},
-				body: JSON.stringify({
-					leadId: lead.id,
-					meetingType,
-					lawyerId: Number(selectedLawyer),
-					scheduledAt: meetingDateTime,
-					userId: Number(session?.user?.id),
-					customerId: lead.userId,
-					notes,
-					meetLink: meetingType === "VIDEO_CALL" && meetLink.trim()
-						? meetLink.trim()
-						: null,
-				}),
-			});
+			);
 
 			if (!response.ok) {
 				throw new Error(
-					await apiErrorMessage(response, "Error al programar la reunión"),
+					await apiErrorMessage(
+						response,
+						meeting ? "Error al guardar la reunión" : "Error al programar la reunión",
+					),
 				);
 			}
 
 			const data = await response.json();
 
-			// Enviar email con datos de la reunión al cliente
+			// Enviar email con datos de la reunión al cliente (al editar, solo si se eligió avisarle)
 			const email = lead.email || lead.user?.email;
-			if (email && !shouldBlockAutomaticEmail(email)) {
+			if (email && !shouldBlockAutomaticEmail(email) && (!meeting || notifyClient)) {
 				const meetingDate = moment.utc(data.meeting.date);
 				const meetingLabel = MEETING_TYPES.find((t) => t.id === meetingType)?.name || meetingType;
 				fetch(MAILER_SEND_ENDPOINT, {
@@ -136,17 +172,31 @@ export default function ScheduleMeetingModal({
 			// `data` es el sobre de la respuesta ({ message, meeting, ... }).
 			// Hay que apilar la reunión, no el sobre: si no, la fila queda sin
 			// date/type/abogado y se ve "Invalid Date" hasta recargar.
-			onLeadUpdate({
-				...lead,
-				crmMeetings: [...(lead.crmMeetings || []), data.meeting],
-			});
-			router.push(`/admin/crm/leads/${lead.id}`);
-			toast.success("Reunión programada correctamente");
+			if (meeting) {
+				onLeadUpdate({
+					...lead,
+					crmMeetings: (lead.crmMeetings || []).map((m) =>
+						m.id === meeting.id ? data.meeting : m,
+					),
+				});
+				toast.success(
+					notifyClient
+						? "Reunión actualizada y aviso enviado al cliente"
+						: "Reunión actualizada (sin aviso al cliente)",
+				);
+			} else {
+				onLeadUpdate({
+					...lead,
+					crmMeetings: [...(lead.crmMeetings || []), data.meeting],
+				});
+				router.push(`/admin/crm/leads/${lead.id}`);
+				toast.success("Reunión programada correctamente");
+			}
 			onOpenChange(false);
 		} catch (error) {
-			console.error("Error scheduling meeting:", error);
+			console.error("Error saving meeting:", error);
 			toast.error(
-				error instanceof Error ? error.message : "Error al programar la reunión",
+				error instanceof Error ? error.message : "Error al guardar la reunión",
 			);
 		} finally {
 			setIsSubmitting(false);
@@ -157,9 +207,9 @@ export default function ScheduleMeetingModal({
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className="sm:max-w-md">
 				<DialogHeader>
-					<DialogTitle>Programar reunión</DialogTitle>
+					<DialogTitle>{meeting ? "Editar reunión" : "Programar reunión"}</DialogTitle>
 					<DialogDescription>
-						Programa una reunión con{" "}
+						{meeting ? "Reunión con" : "Programa una reunión con"}{" "}
 						<span className="font-medium text-foreground">
 							{lead.user?.name}
 						</span>
@@ -234,6 +284,25 @@ export default function ScheduleMeetingModal({
 							rows={4}
 						/>
 					</div>
+
+					{meeting && (
+						<div className="flex items-start gap-2 rounded-md border p-3">
+							<Checkbox
+								id="notify-client"
+								checked={notifyClient}
+								onCheckedChange={(v) => setNotifyClient(v === true)}
+								className="mt-0.5"
+							/>
+							<div className="space-y-1">
+								<Label htmlFor="notify-client">Avisar al cliente del cambio</Label>
+								<p className="text-xs text-muted-foreground">
+									{notifyClient
+										? "Se le reenvían el email y el WhatsApp de la reunión con los datos nuevos."
+										: "El cambio queda registrado solo en el CRM; al cliente no le llega nada."}
+								</p>
+							</div>
+						</div>
+					)}
 				</div>
 
 				<DialogFooter>
@@ -248,8 +317,10 @@ export default function ScheduleMeetingModal({
 						{isSubmitting ? (
 							<>
 								<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-								Programando...
+								{meeting ? "Guardando..." : "Programando..."}
 							</>
+						) : meeting ? (
+							"Guardar cambios"
 						) : (
 							"Programar reunión"
 						)}

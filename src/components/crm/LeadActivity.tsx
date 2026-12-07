@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Clock, Loader2, Trash2 } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, Pencil, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useState } from "react";
@@ -8,8 +8,9 @@ import { toast } from "sonner";
 import { LEADS_ENDPOINT } from "@/constant/api-endpoints";
 import { MEETING_TYPES } from "@/constant/crm";
 import { apiErrorMessage } from "@/lib/api-error";
-import type { Lead } from "@/types/crm";
+import type { CrmMeeting, Lead } from "@/types/crm";
 import { Button } from "@/components/ui/button";
+import ScheduleMeetingModal from "./ScheduleMeetingModal";
 import {
 	Table,
 	TableBody,
@@ -21,13 +22,17 @@ import {
 
 interface LeadActivityProps {
 	lead: Lead;
+	onLeadUpdate: (updatedLead: Lead) => void;
+	/** Who a meeting can be reassigned to. */
+	lawyers: { id: number; name: string }[];
 }
 
-export default function LeadActivity({ lead }: LeadActivityProps) {
+export default function LeadActivity({ lead, onLeadUpdate, lawyers }: LeadActivityProps) {
 	const { data: session } = useSession();
 	const router = useRouter();
 	const [isDeleting, setIsDeleting] = useState<number | null>(null);
 	const [isMarking, setIsMarking] = useState<number | null>(null);
+	const [editing, setEditing] = useState<CrmMeeting | null>(null);
 
 	const formatWhatsAppPhone = (phone: string): string => {
 		let clean = phone.replace(/[\s\-()+ ]/g, "");
@@ -225,6 +230,15 @@ export default function LeadActivity({ lead }: LeadActivityProps) {
 									<Button
 										variant="ghost"
 										size="icon"
+										onClick={() => setEditing(meeting)}
+										title="Editar reunión"
+										aria-label="Editar reunión"
+									>
+										<Pencil className="h-4 w-4" />
+									</Button>
+									<Button
+										variant="ghost"
+										size="icon"
 										className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
 										disabled={isDeleting === meeting.id}
 										onClick={() => handleDeleted(meeting.id)}
@@ -237,6 +251,17 @@ export default function LeadActivity({ lead }: LeadActivityProps) {
 					</TableBody>
 				</Table>
 			</div>
+			{/* Mounted per edit so the form starts from that meeting. */}
+			{editing && (
+				<ScheduleMeetingModal
+					open
+					onOpenChange={(open) => !open && setEditing(null)}
+					lead={lead}
+					onLeadUpdate={onLeadUpdate}
+					meeting={editing}
+					lawyers={lawyers}
+				/>
+			)}
 		</div>
 	);
 }

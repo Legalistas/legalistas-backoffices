@@ -642,7 +642,11 @@ export default function LeadDetailPageContent({ id }: { id: string }) {
 												<CalendarCheck className="h-5 w-5 text-primary" />
 												Actividades
 											</h3>
-											<LeadActivity lead={lead} />
+											<LeadActivity
+												lead={lead}
+												onLeadUpdate={handleLeadUpdate}
+												lawyers={allLawyers}
+											/>
 										</CardContent>
 									</Card>
 								</TabsContent>
