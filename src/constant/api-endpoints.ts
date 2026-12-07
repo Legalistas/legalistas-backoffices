@@ -44,6 +44,9 @@ export const ATTENDANCE_BY_ID_ENDPOINT = (id: number) =>
 // RRHH — Licencias y vacaciones
 export const LEAVES_BY_USER_ENDPOINT = (userId: number) =>
 	`${API_BASE_URL}/employment/${userId}/leaves`;
+/** PDF of the year's approved vacations. */
+export const LEAVES_CONSTANCIA_ENDPOINT = (userId: number, anio: number) =>
+	`${API_BASE_URL}/employment/${userId}/leaves/constancia?anio=${anio}`;
 export const LEAVE_BY_ID_ENDPOINT = (id: number) =>
 	`${API_BASE_URL}/leaves/${id}`;
 export const LEAVE_APPROVE_ENDPOINT = (id: number) =>

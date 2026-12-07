@@ -3,6 +3,7 @@
 import {
 	Ban,
 	Check,
+	Download,
 	Loader2,
 	Palmtree,
 	Pencil,
@@ -33,6 +34,7 @@ import {
 	LEAVE_CANCEL_ENDPOINT,
 	LEAVE_REJECT_ENDPOINT,
 	LEAVES_BY_USER_ENDPOINT,
+	LEAVES_CONSTANCIA_ENDPOINT,
 } from "@/constant/api-endpoints";
 import { apiErrorMessage } from "@/lib/api-error";
 import Adjuntos from "@/components/rrhh/Adjuntos";
@@ -212,6 +214,7 @@ export default function LeavesTab({ userId }: LeavesTabProps) {
 	const [editingId, setEditingId] = useState<number | null>(null);
 	const [form, setForm] = useState<FormState>(EMPTY_FORM);
 	const [filter, setFilter] = useState<FilterType>("all");
+	const [descargando, setDescargando] = useState(false);
 
 	const token = session?.user?.accessToken;
 	const esAdmin = useEsRrhhAdmin();
@@ -376,6 +379,29 @@ export default function LeavesTab({ userId }: LeavesTabProps) {
 		}
 	};
 
+	// Constancia en PDF de las vacaciones aprobadas del año (la arma el backend).
+	const descargarConstancia = async () => {
+		if (!token) return;
+		const anio = vac?.anio ?? new Date().getFullYear();
+		setDescargando(true);
+		try {
+			const res = await fetch(LEAVES_CONSTANCIA_ENDPOINT(userId, anio), {
+				headers: { Authorization: `Bearer ${token}` },
+			});
+			if (!res.ok) throw new Error(await apiErrorMessage(res, "No se pudo generar la constancia"));
+			const url = URL.createObjectURL(await res.blob());
+			const a = document.createElement("a");
+			a.href = url;
+			a.download = `Constancia_vacaciones_${anio}.pdf`;
+			a.click();
+			URL.revokeObjectURL(url);
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : "No se pudo generar la constancia");
+		} finally {
+			setDescargando(false);
+		}
+	};
+
 	const setF = <K extends keyof FormState>(k: K, v: FormState[K]) =>
 		setForm((s) => ({ ...s, [k]: v }));
 
@@ -414,6 +440,23 @@ export default function LeavesTab({ userId }: LeavesTabProps) {
 						<span className="text-xs font-medium text-muted-foreground">
 							Tomadas / disponibles
 						</span>
+						{stats.vacationDaysYear > 0 && (
+							<Button
+								variant="ghost"
+								size="sm"
+								className="ml-auto h-6 px-2 text-xs text-emerald-700 hover:text-emerald-800 hover:bg-emerald-100/60 dark:text-emerald-400"
+								onClick={descargarConstancia}
+								disabled={descargando}
+								title={`Constancia en PDF de las vacaciones aprobadas en ${vac?.anio ?? new Date().getFullYear()}`}
+							>
+								{descargando ? (
+									<Loader2 className="h-3.5 w-3.5 animate-spin" />
+								) : (
+									<Download className="h-3.5 w-3.5" />
+								)}
+								Constancia
+							</Button>
+						)}
 					</div>
 					<p className="text-lg font-bold text-foreground mt-1">
 						{stats.vacationDaysYear}
