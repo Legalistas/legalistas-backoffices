@@ -16,7 +16,8 @@ import { useConfirm } from "@/hooks/useConfirm";
 
 // Bandeja de Potenciales (sprint 4.3): las consultas nuevas que atiende el bot
 // de WhatsApp y las que entran por la app. Tomar = el bot deja de escribir.
-// Rechazar = se cierra como No factible (el bot tampoco escribe más).
+// Rechazar = se cierra como No factible (el bot tampoco escribe más). Una
+// Factible por error también: se borra la oportunidad que creó en el CRM.
 // La conversación se abre en la bandeja de WhatsApp.
 
 interface Potencial {
@@ -114,10 +115,12 @@ export function BandejaPotenciales() {
 	};
 
 	const rechazar = async (p: Potencial) => {
+		const factible = p.estado === "FACTIBLE";
 		const ok = await confirm({
 			title: `Rechazar la consulta de ${p.nombre ?? "esta persona"}`,
-			description:
-				"Queda como No factible y sale de la bandeja. El bot deja de escribir y a la persona no le llega ningún mensaje.",
+			description: factible
+				? "Estaba como Factible: se borra la oportunidad que se creó en el CRM (solo si nadie la movió de la primera columna) y la consulta queda No factible. A la persona no le llega ningún mensaje."
+				: "Queda como No factible y sale de la bandeja. El bot deja de escribir y a la persona no le llega ningún mensaje.",
 			confirmLabel: "Rechazar",
 			variant: "destructive",
 		});
@@ -249,7 +252,9 @@ export function BandejaPotenciales() {
 													<Hand className="size-4" /> Tomar
 												</Button>
 											) : null}
-											{!p.leadId && (p.estado === "BOT" || p.estado === "DUDOSA" || p.estado === "TOMADA") ? (
+											{/* Factible por error también se rechaza (borra la oportunidad del CRM). */}
+											{p.estado === "FACTIBLE" ||
+											(!p.leadId && (p.estado === "BOT" || p.estado === "DUDOSA" || p.estado === "TOMADA")) ? (
 												<Button
 													variant="ghost"
 													size="sm"
