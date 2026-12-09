@@ -128,14 +128,71 @@ function PapaNoel() {
 			clearInterval(intervalo);
 		};
 	}, []);
+	const [regalos, setRegalos] = useState<RegaloCayendo[]>([]);
+	const tirarRegalos = (e: React.MouseEvent) => {
+		const nuevos = Array.from({ length: 6 }, (_, i) => ({
+			id: ++idRegalo,
+			x: e.clientX + (Math.random() - 0.5) * 60,
+			y: e.clientY,
+			dx: (Math.random() - 0.5) * 220,
+			giro: (Math.random() - 0.5) * 720,
+			demora: i * 0.08,
+			color: COLORES_REGALO[Math.floor(Math.random() * COLORES_REGALO.length)],
+		}));
+		setRegalos((r) => [...r, ...nuevos]);
+	};
+	const quitar = (id: number) => setRegalos((r) => r.filter((g) => g.id !== id));
 	if (!pasada) return null;
 	return (
-		// The key restarts the animation on every pass; it ends off screen.
-		<div key={pasada} aria-hidden className="navidad-trineo pointer-events-none fixed left-0 top-[12vh] z-[56] w-[280px]">
-			<div className="navidad-trineo-vuelo">
-				<TrineoSvg />
+		<>
+			{/* The key restarts the animation on every pass; it ends off screen. */}
+			<div key={pasada} className="navidad-trineo pointer-events-none fixed left-0 top-[12vh] z-[56] w-[280px]">
+				<button
+					type="button"
+					title="¡Jo jo jo! Tocá para recibir regalos"
+					aria-label="Papá Noel: tocá para recibir regalos"
+					onClick={tirarRegalos}
+					className="navidad-trineo-vuelo pointer-events-auto block w-full cursor-pointer border-0 bg-transparent p-0"
+				>
+					<TrineoSvg />
+				</button>
 			</div>
-		</div>
+			<div aria-hidden className="pointer-events-none fixed inset-0 z-[57] overflow-hidden">
+				{regalos.map((g) => (
+					<div
+						key={g.id}
+						className="navidad-regalo absolute"
+						style={
+							{
+								left: g.x - 14,
+								top: g.y - 14,
+								"--dx": `${g.dx}px`,
+								"--giro": `${g.giro}deg`,
+								animationDelay: `${g.demora}s`,
+							} as CSSProperties
+						}
+						onAnimationEnd={() => quitar(g.id)}
+					>
+						<Regalo color={g.color} />
+					</div>
+				))}
+			</div>
+		</>
+	);
+}
+
+type RegaloCayendo = { id: number; x: number; y: number; dx: number; giro: number; demora: number; color: string };
+let idRegalo = 0;
+const COLORES_REGALO = ["#dc2626", "#16a34a", "#2563eb", "#9333ea", "#f59e0b"];
+
+function Regalo({ color }: { color: string }) {
+	return (
+		<svg width="28" height="28" viewBox="0 0 28 28">
+			<rect x="3" y="11" width="22" height="15" rx="2" fill={color} />
+			<rect x="1" y="7" width="26" height="6" rx="1.5" fill={color} stroke="#00000022" />
+			<rect x="12" y="7" width="4" height="19" fill="#fde047" />
+			<path d="M14 7c-3-5-8-5-8-2s5 2 8 2zm0 0c3-5 8-5 8-2s-5 2-8 2z" fill="#fde047" stroke="#ca8a04" strokeWidth="0.8" />
+		</svg>
 	);
 }
 

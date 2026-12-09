@@ -565,6 +565,22 @@
 .navidad-estela {
 	animation: navidad-estela 0.8s ease-in-out infinite;
 }
+@keyframes navidad-regalo {
+	from {
+		transform: translate3d(0, 0, 0) rotate(0deg);
+		opacity: 1;
+	}
+	85% {
+		opacity: 1;
+	}
+	to {
+		transform: translate3d(var(--dx), 105vh, 0) rotate(var(--giro));
+		opacity: 0;
+	}
+}
+.navidad-regalo {
+	animation: navidad-regalo 2.4s cubic-bezier(0.45, 0, 0.9, 0.6) both;
+}
 
 @media (prefers-reduced-motion: reduce) {
 	.navidad-foco,
@@ -574,7 +590,8 @@
 	}
 	.navidad-copo,
 	.navidad-chispa,
-	.navidad-trineo {
+	.navidad-trineo,
+	.navidad-regalo {
 		display: none;
 	}
 }
