@@ -508,6 +508,64 @@
 	animation: navidad-chispa 0.7s ease-out 0.25s both;
 }
 
+/* Santa's sleigh: crosses from left to right in 16 s, bobbing gently. */
+@keyframes navidad-cruzar {
+	from {
+		transform: translate3d(-320px, 0, 0);
+	}
+	to {
+		transform: translate3d(calc(100vw + 40px), 0, 0);
+	}
+}
+.navidad-trineo {
+	animation: navidad-cruzar 16s linear forwards;
+}
+@keyframes navidad-vaiven {
+	0%,
+	100% {
+		transform: translateY(0) rotate(-2deg);
+	}
+	50% {
+		transform: translateY(14px) rotate(2deg);
+	}
+}
+.navidad-trineo-vuelo {
+	animation: navidad-vaiven 2.6s ease-in-out infinite;
+}
+@keyframes navidad-galope {
+	0%,
+	100% {
+		transform: rotate(0deg);
+	}
+	50% {
+		transform: rotate(9deg);
+	}
+}
+.navidad-patas-a,
+.navidad-patas-b {
+	transform-box: fill-box;
+	transform-origin: 50% 0;
+	animation: navidad-galope 0.45s ease-in-out infinite;
+}
+.navidad-patas-b {
+	animation-delay: -0.22s;
+}
+.navidad-nariz {
+	animation: navidad-titilar 0.9s ease-in-out infinite;
+}
+@keyframes navidad-estela {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.35;
+	}
+}
+.navidad-estela {
+	animation: navidad-estela 0.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.navidad-foco,
 	.navidad-exito svg,
@@ -515,7 +573,8 @@
 		animation: none;
 	}
 	.navidad-copo,
-	.navidad-chispa {
+	.navidad-chispa,
+	.navidad-trineo {
 		display: none;
 	}
 }

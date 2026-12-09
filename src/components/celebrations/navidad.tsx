@@ -1,10 +1,11 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import { type CSSProperties, useSyncExternalStore } from "react";
+import { type CSSProperties, useEffect, useState, useSyncExternalStore } from "react";
 
-// Christmas decoration (04/12/2026): string of lights on top, light snow and a
-// little tree on success toasts. Shown from Dec 1 to Jan 6; each person can turn
+// Christmas decoration (04/12/2026): string of lights on top, light snow, a
+// little tree on success toasts and Santa's sleigh crossing the screen every
+// 5 minutes (09/12/2026). Shown from Dec 1 to Jan 6; each person can turn
 // it off in Configuración > Apariencia. Saved in this browser, per user, so it
 // needs no migration (another computer starts with it on).
 
@@ -87,7 +88,115 @@ export function AdornoNavidad() {
 					</span>
 				))}
 			</div>
+			<PapaNoel />
 		</>
+	);
+}
+
+// Santa: first pass shortly after entering, then every 5 minutes.
+const PRIMERA_PASADA_MS = 20_000;
+const CADA_MS = 5 * 60_000;
+
+/** Santa's sleigh flying across the top of the screen from time to time. */
+function PapaNoel() {
+	const [pasada, setPasada] = useState(0);
+	useEffect(() => {
+		let intervalo: ReturnType<typeof setInterval> | undefined;
+		const primera = setTimeout(() => {
+			setPasada((n) => n + 1);
+			intervalo = setInterval(() => setPasada((n) => n + 1), CADA_MS);
+		}, PRIMERA_PASADA_MS);
+		return () => {
+			clearTimeout(primera);
+			clearInterval(intervalo);
+		};
+	}, []);
+	if (!pasada) return null;
+	return (
+		// The key restarts the animation on every pass; it ends off screen.
+		<div key={pasada} aria-hidden className="navidad-trineo pointer-events-none fixed left-0 top-[12vh] z-[56] w-[280px]">
+			<div className="navidad-trineo-vuelo">
+				<TrineoSvg />
+			</div>
+		</div>
+	);
+}
+
+function Reno({ x, nariz }: { x: number; nariz?: boolean }) {
+	return (
+		<g transform={`translate(${x} 0)`}>
+			{/* legs (galloping) */}
+			<g className="navidad-patas-a" stroke="#6b3e1f" strokeWidth="2.4" strokeLinecap="round">
+				<line x1="6" y1="52" x2="1" y2="63" />
+				<line x1="25" y1="52" x2="31" y2="62" />
+			</g>
+			<g className="navidad-patas-b" stroke="#5a3218" strokeWidth="2.4" strokeLinecap="round">
+				<line x1="9" y1="52" x2="13" y2="63" />
+				<line x1="22" y1="52" x2="18" y2="63" />
+			</g>
+			{/* body, tail, neck and head */}
+			<ellipse cx="16" cy="47" rx="15" ry="7.5" fill="#8b5a2b" />
+			<ellipse cx="1.5" cy="44" rx="3" ry="2.2" fill="#f5f5f4" />
+			<path d="M26 44 Q31 35 33 31 L38 33 Q34 40 31 47 Z" fill="#8b5a2b" />
+			<ellipse cx="38" cy="30" rx="6.5" ry="4.6" fill="#8b5a2b" />
+			<ellipse cx="42.5" cy="31.5" rx="3.2" ry="2.6" fill="#a0693a" />
+			<circle cx="38.5" cy="28.4" r="1" fill="#1c1917" />
+			<circle cx="45.5" cy="31.4" r={nariz ? 2.3 : 1.4} fill={nariz ? "#ef4444" : "#3f2a1a"} className={nariz ? "navidad-nariz" : undefined} />
+			{/* antlers */}
+			<g stroke="#a16207" strokeWidth="1.6" strokeLinecap="round" fill="none">
+				<path d="M35 26 L31 17 M32.5 20 L28 18.5 M31.5 18.5 L32.5 14" />
+				<path d="M38 25.5 L39 16 M38.6 19.5 L42.5 16.5 M39 17 L37 13.5" />
+			</g>
+			<path d="M33.5 25.5 L30 23 L34.5 23.5 Z" fill="#6b3e1f" />
+			{/* collar with bell */}
+			<path d="M28.5 39 Q31 42 34 39" stroke="#b91c1c" strokeWidth="2.2" fill="none" />
+			<circle cx="31.3" cy="41.6" r="1.5" fill="#facc15" />
+		</g>
+	);
+}
+
+function TrineoSvg() {
+	return (
+		<svg viewBox="0 0 280 90" className="w-full overflow-visible drop-shadow-[0_3px_4px_rgba(0,0,0,0.25)]">
+			{/* magic trail */}
+			<g className="navidad-estela" fill="#fde047">
+				<circle cx="-6" cy="70" r="2" />
+				<circle cx="-20" cy="63" r="1.5" opacity=".8" />
+				<circle cx="-34" cy="72" r="1.2" opacity=".6" />
+				<circle cx="-48" cy="66" r="1" opacity=".4" />
+				<path d="M-14 76 l1.2 2.6 2.6 1.2 -2.6 1.2 -1.2 2.6 -1.2 -2.6 -2.6 -1.2 2.6 -1.2z" />
+				<path d="M-40 58 l.9 2 2 .9 -2 .9 -.9 2 -.9 -2 -2 -.9 2 -.9z" opacity=".7" />
+			</g>
+			{/* reins */}
+			<path d="M84 56 Q130 46 150 50 Q175 44 198 49" stroke="#7c2d12" strokeWidth="1.3" fill="none" />
+			<path d="M84 60 Q120 58 150 55" stroke="#7c2d12" strokeWidth="1.1" fill="none" />
+			<Reno x={146} />
+			<Reno x={196} nariz />
+			{/* sack */}
+			<path d="M8 52 Q4 30 20 26 Q30 22 36 32 Q40 44 34 54 Z" fill="#92400e" />
+			<path d="M18 27 Q22 22 27 25" stroke="#78350f" strokeWidth="2" fill="none" />
+			<rect x="23" y="20" width="9" height="9" rx="1.5" fill="#16a34a" transform="rotate(-12 27 24)" />
+			<rect x="26.6" y="19.6" width="1.8" height="9" fill="#facc15" transform="rotate(-12 27 24)" />
+			{/* Santa */}
+			<path d="M40 52 Q40 32 52 30 Q66 30 68 50 Z" fill="#dc2626" />
+			<rect x="40" y="44" width="28" height="4" fill="#1c1917" />
+			<rect x="51.5" y="44" width="5" height="4" rx=".8" fill="#facc15" />
+			<path d="M64 38 Q76 40 82 50" stroke="#dc2626" strokeWidth="6" strokeLinecap="round" fill="none" />
+			<circle cx="83" cy="52" r="3.4" fill="#1c1917" />
+			<circle cx="56" cy="22" r="8" fill="#fcd9b6" />
+			<path d="M47.5 22 Q48 36 56 37 Q64 36 64.5 22 Q60 27 56 26.5 Q52 27 47.5 22 Z" fill="#fafaf9" />
+			<path d="M51.5 25.5 Q56 23.5 60.5 25.5" stroke="#e7e5e4" strokeWidth="2.6" strokeLinecap="round" fill="none" />
+			<circle cx="58.6" cy="20" r="1" fill="#1c1917" />
+			<circle cx="61.5" cy="22.8" r="1.6" fill="#f9a8a8" />
+			<path d="M47 17 Q52 3 66 8 Q62 11 61 15 Z" fill="#dc2626" />
+			<rect x="46" y="14.5" width="19" height="4.4" rx="2.2" fill="#fafaf9" />
+			<circle cx="67" cy="8.5" r="3" fill="#fafaf9" />
+			{/* sleigh */}
+			<path d="M2 50 H74 Q86 50 88 38 Q92 36 92 42 Q90 64 70 64 H16 Q2 64 2 50 Z" fill="#b91c1c" />
+			<path d="M8 55 H72" stroke="#facc15" strokeWidth="1.6" strokeDasharray="3 3" />
+			<path d="M10 64 L8 72 M66 64 L68 72" stroke="#a16207" strokeWidth="2.4" />
+			<path d="M-2 72 H80 Q96 72 98 62" stroke="#ca8a04" strokeWidth="3" strokeLinecap="round" fill="none" />
+		</svg>
 	);
 }
 
