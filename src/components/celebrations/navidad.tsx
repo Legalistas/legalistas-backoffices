@@ -3,6 +3,7 @@
 import { useSession } from "next-auth/react";
 import { type CSSProperties, useEffect, useState, useSyncExternalStore } from "react";
 import { io } from "socket.io-client";
+import { cn } from "@/lib/utils";
 
 // Christmas decoration (04/12/2026): string of lights on top, light snow, a
 // little tree on success toasts and Santa's sleigh crossing the screen every
@@ -90,7 +91,142 @@ export function AdornoNavidad() {
 				))}
 			</div>
 			<PapaNoel />
+			<Grinch />
 		</>
+	);
+}
+
+// The grumpy one: peeks up from the bottom of the screen with an evil grin, says
+// something mean and hides again. Tapping him scares him away.
+const GRINCH_PRIMERA_MS = 90_000;
+const GRINCH_CADA_MS = 4 * 60_000;
+const FRASES_GRINCH = [
+	"¡Bah, Navidad!",
+	"Me llevo todos los regalos 😈",
+	"¿Trabajando? Ja, ja, ja…",
+	"Odio los villancicos",
+	"Ese arbolito se ve muy rompible…",
+	"Nadie va a tener pan dulce este año",
+];
+
+let apariciones = 0;
+const nuevaAparicion = () => ({
+	n: ++apariciones,
+	x: 8 + Math.random() * 72,
+	frase: FRASES_GRINCH[Math.floor(Math.random() * FRASES_GRINCH.length)],
+});
+
+function Grinch() {
+	const { data: session } = useSession();
+	const token = session?.user?.accessToken;
+	const [aparicion, setAparicion] = useState<{ n: number; x: number; frase: string } | null>(null);
+	const [asustado, setAsustado] = useState(false);
+	// Also when Jonatan sends him to everyone (Configuración → Apariencia).
+	useEffect(() => {
+		if (!token) return;
+		const socket = io(`${process.env.NEXT_PUBLIC_BACKEND_URL}/celebraciones`, {
+			auth: { token },
+			path: "/socket.io",
+			transports: ["websocket", "polling"],
+		});
+		socket.on("grinch", () => {
+			setAsustado(false);
+			setAparicion(nuevaAparicion());
+		});
+		return () => {
+			socket.disconnect();
+		};
+	}, [token]);
+	useEffect(() => {
+		const salir = () => {
+			setAsustado(false);
+			setAparicion(nuevaAparicion());
+		};
+		let intervalo: ReturnType<typeof setInterval> | undefined;
+		const primera = setTimeout(() => {
+			salir();
+			intervalo = setInterval(salir, GRINCH_CADA_MS);
+		}, GRINCH_PRIMERA_MS);
+		return () => {
+			clearTimeout(primera);
+			clearInterval(intervalo);
+		};
+	}, []);
+	if (!aparicion) return null;
+	return (
+		<div
+			key={aparicion.n}
+			className={cn("navidad-grinch pointer-events-none fixed bottom-0 z-[56] w-[150px]", asustado && "navidad-grinch-huye")}
+			style={{ left: `${aparicion.x}%` }}
+			onAnimationEnd={() => setAparicion(null)}
+		>
+			<div className="navidad-grinch-globo absolute -top-12 left-1/2 w-max max-w-[220px] -translate-x-1/2 rounded-xl border border-emerald-800/30 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 shadow-md dark:bg-zinc-900 dark:text-emerald-200">
+				{asustado ? "¡Ay! ¡Ya me voy!" : aparicion.frase}
+			</div>
+			<button
+				type="button"
+				aria-label="Grinch: tocalo para espantarlo"
+				title="¡Espantalo!"
+				onClick={() => setAsustado(true)}
+				className="pointer-events-auto block w-full cursor-pointer border-0 bg-transparent p-0"
+			>
+				<GrinchSvg enojado={!asustado} />
+			</button>
+		</div>
+	);
+}
+
+function GrinchSvg({ enojado }: { enojado: boolean }) {
+	return (
+		<svg viewBox="0 0 150 130" className="block w-full drop-shadow-lg">
+			{/* tuft of hair */}
+			<path d="M75 22c-4-10 2-18 10-20-3 6 0 10 4 12" fill="#4d7c0f" />
+			{/* head */}
+			<path
+				d="M30 130c-6-30 -4-62 10-82 9-14 22-24 35-24s26 10 35 24c14 20 16 52 10 82z"
+				fill="#65a30d"
+				stroke="#3f6212"
+				strokeWidth="2"
+			/>
+			{/* furry cheeks */}
+			<path d="M32 78l-8 4 7 3-6 5 8 1" fill="none" stroke="#3f6212" strokeWidth="2" strokeLinecap="round" />
+			<path d="M118 78l8 4-7 3 6 5-8 1" fill="none" stroke="#3f6212" strokeWidth="2" strokeLinecap="round" />
+			{/* eyes */}
+			<ellipse cx="57" cy="66" rx="11" ry="8" fill="#fde047" />
+			<ellipse cx="93" cy="66" rx="11" ry="8" fill="#fde047" />
+			<circle cx="60" cy="67" r="4" fill="#dc2626" />
+			<circle cx="90" cy="67" r="4" fill="#dc2626" />
+			<circle cx="60" cy="67" r="1.6" fill="#111" />
+			<circle cx="90" cy="67" r="1.6" fill="#111" />
+			{/* eyebrows: angry, or raised when scared */}
+			{enojado ? (
+				<>
+					<path d="M42 52l26 10" stroke="#365314" strokeWidth="5" strokeLinecap="round" />
+					<path d="M108 52l-26 10" stroke="#365314" strokeWidth="5" strokeLinecap="round" />
+				</>
+			) : (
+				<>
+					<path d="M44 50q12-8 24 0" fill="none" stroke="#365314" strokeWidth="5" strokeLinecap="round" />
+					<path d="M82 50q12-8 24 0" fill="none" stroke="#365314" strokeWidth="5" strokeLinecap="round" />
+				</>
+			)}
+			{/* nose */}
+			<path d="M71 80q4 4 8 0" fill="none" stroke="#3f6212" strokeWidth="2" strokeLinecap="round" />
+			{/* mouth: evil grin with teeth, or an "o" when scared */}
+			{enojado ? (
+				<>
+					<path d="M38 88q37 34 74 0q-37 14 -74 0z" fill="#1a2e05" />
+					<path d="M46 92l4 6 4-5 4 6 4-5 4 6 4-5 4 6 4-5 4 6 4-5 4 6 4-6" fill="#fef9c3" />
+				</>
+			) : (
+				<ellipse cx="75" cy="98" rx="8" ry="10" fill="#1a2e05" />
+			)}
+			{/* hands gripping the bottom edge */}
+			<path d="M6 130c2-12 10-18 20-16 6 1 8 8 6 16z" fill="#65a30d" stroke="#3f6212" strokeWidth="2" />
+			<path d="M144 130c-2-12-10-18-20-16-6 1-8 8-6 16z" fill="#65a30d" stroke="#3f6212" strokeWidth="2" />
+			<path d="M12 118l-3-6M20 115l-1-7M28 116l2-6" stroke="#3f6212" strokeWidth="2" strokeLinecap="round" />
+			<path d="M138 118l3-6M130 115l1-7M122 116l-2-6" stroke="#3f6212" strokeWidth="2" strokeLinecap="round" />
+		</svg>
 	);
 }
 
@@ -147,6 +283,9 @@ function PapaNoel() {
 		<>
 			{/* The key restarts the animation on every pass; it ends off screen. */}
 			<div key={pasada} className="navidad-trineo pointer-events-none fixed left-0 top-[12vh] z-[56] w-[280px]">
+				<div className="navidad-trineo-globo absolute -top-9 right-6 w-max rounded-xl border border-red-800/30 bg-white px-3 py-1.5 text-xs font-bold text-red-700 shadow-md after:absolute after:-bottom-1.5 after:right-8 after:h-3 after:w-3 after:rotate-45 after:border-b after:border-r after:border-red-800/30 after:bg-white dark:bg-zinc-900 dark:text-red-300 dark:after:bg-zinc-900">
+					¡Ho, ho, ho! ¡Feliz Navidad! 🎄
+				</div>
 				<button
 					type="button"
 					title="¡Jo jo jo! Tocá para recibir regalos"
