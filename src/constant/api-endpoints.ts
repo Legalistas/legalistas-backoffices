@@ -628,6 +628,12 @@ export const INFORME_DESCARGA_URL = (token: string) =>
 // LEXIA - Analista IA
 export const LEXIA_ANALYTICS_ENDPOINT = `${API_BASE_URL}/lexia/analytics`;
 
+// SISFE (autoconsulta del Poder Judicial de Santa Fe): sesión y novedades
+export const SISFE_CONEXION_ENDPOINT = `${API_BASE_URL}/sisfe/conexion`;
+export const SISFE_SINCRONIZAR_ENDPOINT = `${API_BASE_URL}/sisfe/sincronizar`;
+export const SISFE_CASO_ENDPOINT = (caseId: number | string) =>
+	`${API_BASE_URL}/sisfe/casos/${caseId}`;
+
 // CRM Analyzer - notas crudas → mensaje prolijo para la abogada/o (IA)
 export const CRM_ANALYZER_ENDPOINT = `${API_BASE_URL}/crm-analyzer/analyze`;
 

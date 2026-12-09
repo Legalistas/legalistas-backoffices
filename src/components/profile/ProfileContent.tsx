@@ -39,6 +39,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { enTemporada, useNavidad } from "@/components/celebrations/navidad";
 import { useConfirm } from "@/hooks/useConfirm";
 import { apiErrorMessage } from "@/lib/api-error";
+import SisfeConexionCard from "@/components/sisfe/SisfeConexionCard";
 
 // Configuración = how you use the system. Personal and professional data
 // live in Mi perfil (MyProfilePage).
@@ -617,7 +618,7 @@ export default function ProfileContent() {
 						<div className="space-y-6">
 							<div>
 								<h2 className="text-lg font-semibold text-foreground">Conexiones</h2>
-								<p className="text-sm text-muted-foreground mt-1">Gestioná las cuentas vinculadas a tu perfil</p>
+								<p className="text-sm text-muted-foreground mt-1">Gestioná las cuentas vinculadas a tu perfil y la conexión con el SISFE</p>
 							</div>
 
 							<div className="space-y-3">
@@ -660,11 +661,14 @@ export default function ProfileContent() {
 										</Button>
 									)}
 								</div>
+
+								{/* SISFE: la sesión del estudio en la autoconsulta judicial */}
+								<SisfeConexionCard />
 							</div>
 
 							<div className="bg-muted/50 rounded-lg p-4 mt-4">
 								<p className="text-xs text-muted-foreground">
-									Las cuentas vinculadas te permiten iniciar sesión más rápido y de forma segura sin necesidad de contraseña.
+									Google te permite iniciar sesión más rápido y de forma segura sin necesidad de contraseña.
 								</p>
 							</div>
 						</div>

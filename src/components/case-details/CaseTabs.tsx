@@ -30,6 +30,7 @@ import { PlazosView } from "./PlazosView";
 import SrtFormsHistory from "./SrtFormsHistory";
 import { TimelineView } from "./TimelineView";
 import { CaseAnalysisView } from "@/components/case-analyzer/CaseAnalysisView";
+import { SisfeCasoView } from "@/components/sisfe/SisfeCasoView";
 
 // Navegación de la causa (relevamiento 7). Orden acordado:
 //   Notas → Expedientes → Cédulas → Escritos → Eventos → Liquidación
@@ -51,6 +52,7 @@ const TABS = [
 	{ value: "gastos", label: "Gastos" },
 	{ value: "consultations", label: "Consultas" },
 	{ value: "informe", label: "Informe" },
+	{ value: "sisfe", label: "SISFE" },
 	{ value: "ia", label: "Análisis" },
 ] as const;
 
@@ -231,6 +233,10 @@ export const CaseTabs = ({
 
 			<TabsContent value="informe" className={tabContentClass}>
 				<InformeTrimestralView caseData={caseData} onCaseUpdated={onCaseUpdated} />
+			</TabsContent>
+
+			<TabsContent value="sisfe" className={tabContentClass}>
+				<SisfeCasoView caseId={caseId} />
 			</TabsContent>
 
 			<TabsContent value="ia" className={tabContentClass}>
