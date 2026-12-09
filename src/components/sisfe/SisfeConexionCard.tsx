@@ -17,7 +17,7 @@ import { SUPERADMIN } from "@/constant/menu";
 import { Role } from "@/constant/user";
 import { apiErrorMessage } from "@/lib/api-error";
 
-/** Espejo de SISFE_ROLES del backend (abogados y dirección). */
+/** Espejo de SISFE_ROLES del backend: toda el área de Legales y la dirección. */
 const SISFE_ROLES = [
 	...SUPERADMIN,
 	Role.GERENTE_GENERAL_COO,
@@ -25,6 +25,7 @@ const SISFE_ROLES = [
 	Role.COORDINADOR_LEGAL,
 	Role.ABOGADO_REPRESENTANTE,
 	Role.ASISTENTE_LEGAL,
+	Role.REFERENTES,
 ];
 
 const SISFE_LOGIN = "https://sisfe.justiciasantafe.gov.ar/login";
@@ -214,7 +215,7 @@ export default function SisfeConexionCard() {
 				role={SISFE_ROLES}
 				fallback={
 					<p className="text-xs text-muted-foreground">
-						La conexión con el SISFE la manejan los abogados y la dirección.
+						La conexión con el SISFE la maneja el área de Legales.
 					</p>
 				}
 			>
