@@ -3,9 +3,12 @@ import { BarChart3, PlusCircle, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Role } from "@/constant/user";
-import Can from "../auth/Can";
+import { useSession } from "next-auth/react";
 import { AnalistaPanel } from "./AnalistaPanel";
+
+// Analista IA (LEXIA): solo Agustín (2) y Jonatan (562), ids de producción.
+// El backend aplica la misma lista en POST /lexia/analytics.
+const ANALISTA_USER_IDS = [2, 562];
 
 interface CasesHeaderProps {
 	title: string;
@@ -14,6 +17,8 @@ interface CasesHeaderProps {
 export const CasesHeader = ({ title }: CasesHeaderProps) => {
 	const router = useRouter();
 	const [analistaOpen, setAnalistaOpen] = useState(false);
+	const { data: session } = useSession();
+	const puedeAnalista = ANALISTA_USER_IDS.includes(Number(session?.user?.id));
 
 	const handleNewCase = () => {
 		router.push("/admin/legal-cases/new");
@@ -24,13 +29,7 @@ export const CasesHeader = ({ title }: CasesHeaderProps) => {
 			<div className="flex items-center justify-between">
 				<h1 className="text-3xl font-bold tracking-tight">{title}</h1>
 				<div className="flex items-center gap-2">
-					<Can
-						permission={[
-							Role.DIRECTOR_AREA_IT,
-							Role.DIRECTOR_GENERAL_CEO,
-							Role.DIRECTORA_AREA_CONTABLE,
-						]}
-					>
+					{puedeAnalista && (
 						<Button
 							onClick={() => setAnalistaOpen(true)}
 							variant="default"
@@ -43,7 +42,7 @@ export const CasesHeader = ({ title }: CasesHeaderProps) => {
 								IA
 							</span>
 						</Button>
-					</Can>
+					)}
 					<Button
 						onClick={handleNewCase}
 						variant="default"
@@ -54,10 +53,12 @@ export const CasesHeader = ({ title }: CasesHeaderProps) => {
 					</Button>
 				</div>
 			</div>
-			<AnalistaPanel
-				isOpen={analistaOpen}
-				onClose={() => setAnalistaOpen(false)}
-			/>
+			{puedeAnalista && (
+				<AnalistaPanel
+					isOpen={analistaOpen}
+					onClose={() => setAnalistaOpen(false)}
+				/>
+			)}
 		</>
 	);
 };

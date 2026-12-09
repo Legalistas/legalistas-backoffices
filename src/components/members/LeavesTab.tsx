@@ -440,23 +440,23 @@ export default function LeavesTab({ userId }: LeavesTabProps) {
 						<span className="text-xs font-medium text-muted-foreground">
 							Tomadas / disponibles
 						</span>
-						{stats.vacationDaysYear > 0 && (
-							<Button
-								variant="ghost"
-								size="sm"
-								className="ml-auto h-6 px-2 text-xs text-emerald-700 hover:text-emerald-800 hover:bg-emerald-100/60 dark:text-emerald-400"
-								onClick={descargarConstancia}
-								disabled={descargando}
-								title={`Constancia en PDF de las vacaciones aprobadas en ${vac?.anio ?? new Date().getFullYear()}`}
-							>
-								{descargando ? (
-									<Loader2 className="h-3.5 w-3.5 animate-spin" />
-								) : (
-									<Download className="h-3.5 w-3.5" />
-								)}
-								Constancia
-							</Button>
-						)}
+						{/* Siempre visible: sin vacaciones aprobadas en el año, el backend
+						    responde "No hay vacaciones aprobadas en …" y se muestra como aviso. */}
+						<Button
+							variant="ghost"
+							size="sm"
+							className="ml-auto h-6 px-2 text-xs text-emerald-700 hover:text-emerald-800 hover:bg-emerald-100/60 dark:text-emerald-400"
+							onClick={descargarConstancia}
+							disabled={descargando}
+							title={`Constancia en PDF de las vacaciones aprobadas en ${vac?.anio ?? new Date().getFullYear()}`}
+						>
+							{descargando ? (
+								<Loader2 className="h-3.5 w-3.5 animate-spin" />
+							) : (
+								<Download className="h-3.5 w-3.5" />
+							)}
+							Constancia
+						</Button>
 					</div>
 					<p className="text-lg font-bold text-foreground mt-1">
 						{stats.vacationDaysYear}
