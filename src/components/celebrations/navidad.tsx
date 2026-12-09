@@ -2,6 +2,7 @@
 
 import { useSession } from "next-auth/react";
 import { type CSSProperties, useEffect, useState, useSyncExternalStore } from "react";
+import { io } from "socket.io-client";
 
 // Christmas decoration (04/12/2026): string of lights on top, light snow, a
 // little tree on success toasts and Santa's sleigh crossing the screen every
@@ -93,13 +94,29 @@ export function AdornoNavidad() {
 	);
 }
 
-// Santa: first pass shortly after entering, then every 5 minutes.
+// Santa: first pass shortly after entering, then every 5 minutes (and on demand,
+// when Jonatan sends it to everyone).
 const PRIMERA_PASADA_MS = 20_000;
 const CADA_MS = 5 * 60_000;
 
 /** Santa's sleigh flying across the top of the screen from time to time. */
 function PapaNoel() {
+	const { data: session } = useSession();
+	const token = session?.user?.accessToken;
 	const [pasada, setPasada] = useState(0);
+	// Also when someone sends it to everyone (Configuración → Apariencia).
+	useEffect(() => {
+		if (!token) return;
+		const socket = io(`${process.env.NEXT_PUBLIC_BACKEND_URL}/celebraciones`, {
+			auth: { token },
+			path: "/socket.io",
+			transports: ["websocket", "polling"],
+		});
+		socket.on("papa-noel", () => setPasada((n) => n + 1));
+		return () => {
+			socket.disconnect();
+		};
+	}, [token]);
 	useEffect(() => {
 		let intervalo: ReturnType<typeof setInterval> | undefined;
 		const primera = setTimeout(() => {

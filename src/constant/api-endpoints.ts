@@ -634,6 +634,9 @@ export const SISFE_SINCRONIZAR_ENDPOINT = `${API_BASE_URL}/sisfe/sincronizar`;
 export const SISFE_CASO_ENDPOINT = (caseId: number | string) =>
 	`${API_BASE_URL}/sisfe/casos/${caseId}`;
 
+// Celebraciones: Papá Noel a mano para todos (solo Jonatan)
+export const PAPA_NOEL_ENDPOINT = `${API_BASE_URL}/celebraciones/papa-noel`;
+
 // CRM Analyzer - notas crudas → mensaje prolijo para la abogada/o (IA)
 export const CRM_ANALYZER_ENDPOINT = `${API_BASE_URL}/crm-analyzer/analyze`;
 

@@ -33,6 +33,7 @@ import {
 	API_BASE_URL,
 	CLOSE_OTHER_SESSIONS_ENDPOINT,
 	MY_NOTIFICATION_PREFS_ENDPOINT,
+	PAPA_NOEL_ENDPOINT,
 	USER_PROFILE_ENDPOINT,
 } from "@/constant/api-endpoints";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -78,6 +79,7 @@ export default function ProfileContent() {
 	const activeTab: TabId = TABS.some((t) => t.id === tabParam) ? (tabParam as TabId) : "security";
 	const setActiveTab = (id: TabId) => router.replace(`${pathname}?tab=${id}`, { scroll: false });
 	const navidad = useNavidad();
+	const [enviandoPapaNoel, setEnviandoPapaNoel] = useState(false);
 	const [isLoading, setIsLoading] = useState(false);
 
 	// Password
@@ -601,6 +603,41 @@ export default function ProfileContent() {
 								</div>
 								<Switch id="adorno-navidad" checked={navidad.encendido} onCheckedChange={navidad.setEncendido} />
 							</label>
+
+							{/* Solo Jonatan (562): Papá Noel a mano para todos los que tienen el adorno prendido. */}
+							{Number(session?.user?.id) === 562 && (
+								<div className="flex items-center justify-between gap-4 p-3 rounded-lg border border-dashed border-border">
+									<div>
+										<p className="text-sm font-medium text-foreground">Papá Noel para todos</p>
+										<p className="text-xs text-muted-foreground">
+											Lo hace pasar ahora en la pantalla de todos los conectados con la decoración prendida
+										</p>
+									</div>
+									<Button
+										variant="outline"
+										size="sm"
+										disabled={enviandoPapaNoel}
+										onClick={async () => {
+											setEnviandoPapaNoel(true);
+											try {
+												const res = await fetch(PAPA_NOEL_ENDPOINT, {
+													method: "POST",
+													headers: { Authorization: `Bearer ${session?.user?.accessToken}` },
+												});
+												if (!res.ok) throw new Error(await apiErrorMessage(res, "No se pudo enviar"));
+												const { conectados } = await res.json();
+												toast.success(`Papá Noel en camino: ${conectados} pantalla${conectados === 1 ? "" : "s"} conectada${conectados === 1 ? "" : "s"}`);
+											} catch (err) {
+												toast.error(err instanceof Error ? err.message : "No se pudo enviar");
+											} finally {
+												setEnviandoPapaNoel(false);
+											}
+										}}
+									>
+										{enviandoPapaNoel ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "🎅"} Enviar
+									</Button>
+								</div>
+							)}
 
 							<div className="bg-muted/50 rounded-lg p-4">
 								<p className="text-xs text-muted-foreground">
