@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Loader2, MessageCircle, Plus, Search, Send, UserRound } from "lucide-react";
+import { ArrowLeft, Loader2, MailWarning, MessageCircle, Plus, Search, Send, UserRound } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -75,6 +75,21 @@ const BANDEJAS = [
 ] as const;
 type Bandeja = (typeof BANDEJAS)[number]["valor"];
 
+/** Area filter (backend inbox.service): Legales = clients with an active case. */
+const AREAS = [
+	{ valor: "", texto: "Todas" },
+	{ valor: "ventas", texto: "Ventas" },
+	{ valor: "legales", texto: "Legales" },
+] as const;
+type Area = (typeof AREAS)[number]["valor"];
+
+const LECTURA = [
+	{ valor: "", texto: "Todos" },
+	{ valor: "no", texto: "No leídos" },
+	{ valor: "si", texto: "Leídos" },
+] as const;
+type Lectura = (typeof LECTURA)[number]["valor"];
+
 /** Badge of a Potenciales consultation (FACTIBLE already shows "Lead"). */
 const POTENCIAL: Record<string, string> = {
 	BOT: "Bot",
@@ -120,6 +135,8 @@ export default function WhatsappInbox() {
 	const [soyVendedora, setSoyVendedora] = useState<boolean | null>(null);
 	const [soloMias, setSoloMias] = useState(true);
 	const [bandeja, setBandeja] = useState<Bandeja>("contactos");
+	const [area, setArea] = useState<Area>("");
+	const [lectura, setLectura] = useState<Lectura>("");
 	// Pauta y Orgánicas son consultas nuevas: todavía no son leads de nadie.
 	const consultasNuevas = bandeja === "pauta" || bandeja === "organicas";
 	const filtrarMias = !!soyVendedora && soloMias && !consultasNuevas;
@@ -199,13 +216,15 @@ export default function WhatsappInbox() {
 			const params = new URLSearchParams({ bandeja });
 			if (busqueda.trim()) params.set("q", busqueda.trim());
 			if (filtrarMias) params.set("sellerId", miId);
+			if (area) params.set("area", area);
+			if (lectura) params.set("leido", lectura);
 			const r = await api<{ data: Conversacion[] }>(`/conversations?${params}`);
 			setConversaciones(r.data);
 		} catch (err) {
 			setConversaciones((prev) => prev ?? []);
 			toast.error((err as Error).message);
 		}
-	}, [api, token, busqueda, soyVendedora, filtrarMias, miId, bandeja]);
+	}, [api, token, busqueda, soyVendedora, filtrarMias, miId, bandeja, area, lectura]);
 
 	const cargarHilo = useCallback(
 		async (id: number) => {
@@ -248,6 +267,20 @@ export default function WhatsappInbox() {
 	useEffect(() => {
 		if (cantidad) finRef.current?.scrollIntoView({ block: "end" });
 	}, [cantidad]);
+
+	/** Leaves it unread for someone else and closes it (opening marks it read again). */
+	const marcarNoLeida = async () => {
+		if (abierta === null) return;
+		const id = abierta;
+		try {
+			await api(`/conversations/${id}/unread`, { method: "POST" });
+			setAbierta(null);
+			setConversaciones((cs) => cs?.map((c) => (c.id === id ? { ...c, unreadCount: c.unreadCount || 1 } : c)) ?? cs);
+			cargarLista();
+		} catch (err) {
+			toast.error((err as Error).message);
+		}
+	};
 
 	const enviar = async () => {
 		const texto = respuesta.trim();
@@ -348,6 +381,39 @@ export default function WhatsappInbox() {
 								<Plus className="h-4 w-4" />
 							</Button>
 						</div>
+						<div className="mt-2 grid grid-cols-2 gap-2">
+							<select
+								value={area}
+								onChange={(e) => {
+									setArea(e.target.value as Area);
+									setConversaciones(null);
+								}}
+								aria-label="Área"
+								title="Legales: clientes con un caso activo. Ventas: el resto (leads y consultas)."
+								className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+							>
+								{AREAS.map((a) => (
+									<option key={a.valor} value={a.valor}>
+										{a.valor ? a.texto : "Legales y Ventas"}
+									</option>
+								))}
+							</select>
+							<select
+								value={lectura}
+								onChange={(e) => {
+									setLectura(e.target.value as Lectura);
+									setConversaciones(null);
+								}}
+								aria-label="Leídos"
+								className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+							>
+								{LECTURA.map((l) => (
+									<option key={l.valor} value={l.valor}>
+										{l.valor ? l.texto : "Leídos y no leídos"}
+									</option>
+								))}
+							</select>
+						</div>
 						{soyVendedora && !consultasNuevas && (
 							<div className="mt-2 grid grid-cols-2 gap-2">
 								{[true, false].map((mias) => (
@@ -380,7 +446,9 @@ export default function WhatsappInbox() {
 								<MessageCircle className="h-8 w-8 opacity-40" />
 								{busqueda.trim()
 									? "No hay conversaciones con esa búsqueda."
-									: filtrarMias
+									: area || lectura
+										? "No hay conversaciones con estos filtros."
+										: filtrarMias
 										? "Ninguna de tus leads tiene conversación todavía."
 										: "Todavía no llegó ningún mensaje."}
 							</div>
@@ -528,6 +596,16 @@ export default function WhatsappInbox() {
 										{hilo.contact.optOutAt ? ` · Pidió la baja de mensajes automáticos el ${fechaHora(hilo.contact.optOutAt)}` : ""}
 									</p>
 								</div>
+								<Button
+									variant="ghost"
+									size="icon"
+									className="shrink-0"
+									aria-label="Marcar como no leída"
+									title="Marcar como no leída"
+									onClick={marcarNoLeida}
+								>
+									<MailWarning className="h-4 w-4" />
+								</Button>
 								{(() => {
 									const fin = finVentana(hilo.contact.lastInboundAt);
 									return (
