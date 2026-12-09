@@ -25,7 +25,8 @@ interface ExpedienteSisfe {
 	fileId: number;
 	titulo: string | null;
 	cuij: string | null;
-	cuijValido: boolean;
+	/** Lo que se busca en el SISFE ("CUIJ …" o "expediente 1234/2024"), o null. */
+	referencia: string | null;
 	sisfe: {
 		idSisfe: number | null;
 		caratula: string | null;
@@ -77,12 +78,12 @@ export function SisfeCasoView({ caseId }: { caseId: number | string }) {
 		);
 	}
 
-	const conCuij = expedientes.filter((e) => e.cuij);
+	const conCuij = expedientes.filter((e) => e.cuij?.trim());
 	if (!conCuij.length) {
 		return (
 			<div className="p-6 text-center text-sm text-muted-foreground">
-				Ningún expediente de esta causa tiene CUIJ. Cargalo en Expedientes para traer sus novedades del
-				SISFE.
+				Ningún expediente de esta causa tiene CUIJ. Cargalo en Expedientes para
+				traer sus novedades del SISFE.
 			</div>
 		);
 	}
@@ -97,7 +98,7 @@ export function SisfeCasoView({ caseId }: { caseId: number | string }) {
 								{e.sisfe?.caratula || e.titulo || "Expediente"}
 							</p>
 							<p className="text-xs text-muted-foreground mt-0.5">
-								CUIJ {e.cuij}
+								{e.referencia ?? `CUIJ ${e.cuij}`}
 								{e.sisfe?.organismo ? ` · ${e.sisfe.organismo}` : ""}
 							</p>
 						</div>
@@ -108,8 +109,11 @@ export function SisfeCasoView({ caseId }: { caseId: number | string }) {
 						</p>
 					</div>
 
-					{!e.cuijValido ? (
-						<Aviso>El CUIJ no tiene 11 dígitos: corregilo en Expedientes para buscarlo en el SISFE.</Aviso>
+					{!e.referencia ? (
+						<Aviso>
+							El campo CUIJ no tiene un CUIJ (11 dígitos) ni un número/año: corregilo en Expedientes para
+							buscarlo en el SISFE.
+						</Aviso>
 					) : e.sisfe?.error ? (
 						<Aviso>{e.sisfe.error}</Aviso>
 					) : !e.sisfe ? (
