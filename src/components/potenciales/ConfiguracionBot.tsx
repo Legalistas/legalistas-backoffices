@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Loader2, Plus, Save, Trash2, X } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -20,6 +20,8 @@ type Resultado = "FACTIBLE" | "NO_FACTIBLE" | "DUDOSA";
 
 interface Config {
 	vendedoraId: number | null;
+	/** Rotación: una factible a cada una, en este orden, y vuelve a empezar. */
+	vendedorasIds?: number[];
 	plazoArtAnios: number;
 	plazoTransitoAnios: number;
 	montoDanos: number;
@@ -86,6 +88,14 @@ export function ConfiguracionBot() {
 		setConfig(nueva);
 		setCambios(true);
 	};
+	// Sin rotación guardada, la vendedora única de antes queda como la primera.
+	const rotacion = config.vendedorasIds?.length ? config.vendedorasIds : config.vendedoraId ? [config.vendedoraId] : [];
+	const setRotacion = (ids: number[]) => cambiar({ ...config, vendedorasIds: ids, vendedoraId: ids[0] ?? null });
+	const mover = (i: number, d: -1 | 1) => {
+		const ids = [...rotacion];
+		[ids[i], ids[i + d]] = [ids[i + d], ids[i]];
+		setRotacion(ids);
+	};
 	const bot = (campos: Partial<Config["bot"]>) => cambiar({ ...config, bot: { ...config.bot, ...campos } });
 	const receso = (campos: Partial<Config["bot"]["receso"]>) =>
 		bot({ receso: { ...config.bot.receso, ...campos } });
@@ -149,21 +159,56 @@ export function ConfiguracionBot() {
 					<Label>Se presenta como</Label>
 					<Input value={config.bot.presentaComo} onChange={(e) => bot({ presentaComo: e.target.value })} />
 				</div>
-				<div className="space-y-1.5">
-					<Label>Las factibles van a</Label>
-					<Select
-						value={config.vendedoraId ? String(config.vendedoraId) : ""}
-						onValueChange={(v) => cambiar({ ...config, vendedoraId: Number(v) })}
-					>
-						<SelectTrigger>
-							<SelectValue placeholder="Elegí la vendedora" />
+				<div className="space-y-1.5 md:col-span-2">
+					<Label>Las factibles se reparten entre</Label>
+					<p className="text-xs text-muted-foreground">
+						Una a cada vendedora, en este orden, y cuando termina la vuelta vuelve a empezar. No es al azar: el
+						sistema lleva la cuenta.
+					</p>
+					<ol className="space-y-1.5">
+						{rotacion.map((id, i) => (
+							<li key={id} className="flex items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-sm">
+								<span className="w-5 text-xs font-semibold text-muted-foreground">{i + 1}.</span>
+								<span className="flex-1 font-medium">{vendedoras.find((v) => v.id === id)?.name ?? `Usuario ${id}`}</span>
+								<Button type="button" variant="ghost" size="icon" className="size-7" disabled={i === 0} onClick={() => mover(i, -1)} aria-label="Subir">
+									<ArrowUp className="size-3.5" />
+								</Button>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									className="size-7"
+									disabled={i === rotacion.length - 1}
+									onClick={() => mover(i, 1)}
+									aria-label="Bajar"
+								>
+									<ArrowDown className="size-3.5" />
+								</Button>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									className="size-7 text-muted-foreground hover:text-destructive"
+									onClick={() => setRotacion(rotacion.filter((x) => x !== id))}
+									aria-label="Sacar de la rotación"
+								>
+									<X className="size-3.5" />
+								</Button>
+							</li>
+						))}
+					</ol>
+					<Select value="" onValueChange={(v) => setRotacion([...rotacion, Number(v)])}>
+						<SelectTrigger className="max-w-xs">
+							<SelectValue placeholder="Agregar vendedora…" />
 						</SelectTrigger>
 						<SelectContent>
-							{vendedoras.map((v) => (
-								<SelectItem key={v.id} value={String(v.id)}>
-									{v.name}
-								</SelectItem>
-							))}
+							{vendedoras
+								.filter((v) => !rotacion.includes(v.id))
+								.map((v) => (
+									<SelectItem key={v.id} value={String(v.id)}>
+										{v.name}
+									</SelectItem>
+								))}
 						</SelectContent>
 					</Select>
 				</div>
