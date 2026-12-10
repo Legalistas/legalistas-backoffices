@@ -34,7 +34,8 @@ interface Config {
 		derivacion: string;
 		fueraDeAlcance: string;
 		dudosa: string;
-		receso: { activo: boolean; texto: string; fechaRegreso: string };
+		/** mensaje: WhatsApp aparte después de derivar una factible o cerrar una dudosa. */
+		receso: { activo: boolean; texto: string; fechaRegreso: string; mensaje?: string };
 	};
 }
 
@@ -49,6 +50,8 @@ export function ConfiguracionBot() {
 	const token = session?.user?.accessToken;
 	const [config, setConfig] = useState<Config | null>(null);
 	const [vendedoras, setVendedoras] = useState<{ id: number; name: string }[]>([]);
+	/** Reparto de las factibles: cuántas van y a quién le toca la próxima. */
+	const [rueda, setRueda] = useState<{ contador: number; proximaId: number | null } | null>(null);
 	const [estado, setEstado] = useState<"cargando" | "listo" | "sin-permiso" | "error">("cargando");
 	const [guardando, setGuardando] = useState(false);
 	const [cambios, setCambios] = useState(false);
@@ -60,7 +63,9 @@ export function ConfiguracionBot() {
 			.then(async (r) => {
 				if (r.status === 403) return setEstado("sin-permiso");
 				if (!r.ok) return setEstado("error");
-				setConfig((await r.json()).data.valor);
+				const { data } = await r.json();
+				setConfig(data.valor);
+				setRueda(data.rotacion ?? null);
 				setEstado("listo");
 			})
 			.catch(() => setEstado("error"));
@@ -165,6 +170,14 @@ export function ConfiguracionBot() {
 						Una a cada vendedora, en este orden, y cuando termina la vuelta vuelve a empezar. No es al azar: el
 						sistema lleva la cuenta.
 					</p>
+					{rueda && rotacion.length > 0 && (
+						<p className="text-xs font-medium text-[#067C89]">
+							{rueda.contador} {rueda.contador === 1 ? "factible repartida" : "factibles repartidas"}
+							{rueda.proximaId
+								? ` · la próxima va a ${vendedoras.find((v) => v.id === rueda.proximaId)?.name ?? `usuario ${rueda.proximaId}`}`
+								: ""}
+						</p>
+					)}
 					<ol className="space-y-1.5">
 						{rotacion.map((id, i) => (
 							<li key={id} className="flex items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-sm">
@@ -217,7 +230,7 @@ export function ConfiguracionBot() {
 			<section className="space-y-3 rounded-lg border p-4">
 				<div className="flex items-center gap-3">
 					<Switch id="receso" checked={config.bot.receso.activo} onCheckedChange={(activo) => receso({ activo })} />
-					<Label htmlFor="receso">Modo receso: el mensaje de derivación avisa cuándo volvemos</Label>
+					<Label htmlFor="receso">Modo receso: avisamos cuándo volvemos</Label>
 				</div>
 				<div className="grid gap-4 md:grid-cols-2">
 					<div className="space-y-1.5">
@@ -231,8 +244,23 @@ export function ConfiguracionBot() {
 					<div className="space-y-1.5">
 						<Label>Texto del receso</Label>
 						<Input value={config.bot.receso.texto} onChange={(e) => receso({ texto: e.target.value })} />
-						<p className="text-xs text-muted-foreground">{"{fecha}"} = la fecha de regreso.</p>
+						<p className="text-xs text-muted-foreground">
+							Va dentro del mensaje de derivación, donde está {"{receso}"}. {"{fecha}"} = la fecha de regreso.
+						</p>
 					</div>
+				</div>
+				<div className="space-y-1.5">
+					<Label>Mensaje de receso</Label>
+					<Textarea
+						rows={3}
+						value={config.bot.receso.mensaje ?? ""}
+						onChange={(e) => receso({ mensaje: e.target.value })}
+						placeholder="Te avisamos que estamos en receso: te vamos a contactar a partir del {fecha}."
+					/>
+					<p className="text-xs text-muted-foreground">
+						Con el receso prendido, el bot lo manda como un mensaje aparte después de derivar una consulta factible al CRM o
+						de cerrar una dudosa. {"{fecha}"} = la fecha de regreso; {"{nombre}"} = su nombre. Vacío, no se manda.
+					</p>
 				</div>
 			</section>
 
