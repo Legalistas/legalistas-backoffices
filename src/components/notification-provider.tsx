@@ -60,10 +60,16 @@ const NotificationContext = createContext<NotificationContextType | undefined>(
 	undefined,
 );
 
+/** A new movement in one of our files in the SISFE: floating notice + sound, every time. */
+const PJ_MOVIMIENTO = "sisfe_novedad";
+/** Lets an open SISFE tab reload itself when a movement arrives. */
+export const PJ_MOVIMIENTO_EVENTO = "pj-movimiento";
+
 // Suenan: toda @ mención (caso, lead o tarea) y los avisos de Caja.
 // Antes solo sonaba la mención en un lead: las de notas de caso y tareas no.
 const suena = (type: string) =>
-	isMention(type) || type === "caja" || type === "cierre_reclamo";
+	isMention(type) || type === "caja" || type === "cierre_reclamo" || type === PJ_MOVIMIENTO;
+
 
 // Prioritarias (reclamo de una PCL con el plazo de gracia vencido, solo para
 // Contable): mientras no se leen quedan arriba de todo, y avisan con un cartel.
@@ -277,6 +283,42 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 						// Al cargar la página es un recordatorio; en vivo (muchas juntas) queda fijo.
 						duration: previouslySeen ? Number.POSITIVE_INFINITY : 10000,
 					});
+				}
+				// Movimientos del SISFE: un cartel por cada uno que llega en vivo
+				// (no los que ya estaban al cargar la página).
+				const movimientosPj = previouslySeen
+					? formattedNotifications.filter(
+							(n: Notification) => !n.read && n.type === PJ_MOVIMIENTO && !previouslySeen.has(n.id),
+						)
+					: [];
+				if (movimientosPj.length > 0) {
+					const pj = getCategory(PJ_MOVIMIENTO);
+					for (const m of movimientosPj.slice(0, 3)) {
+						showNotificationToast({
+							id: `pj-${m.id}`,
+							icon: pj.icon,
+							iconClass: pj.soft,
+							title: m.message.startsWith("SISFE · Notificación")
+								? "Notificación nueva en el SISFE"
+								: "Movimiento nuevo en el SISFE",
+							message: m.message.replace(/^SISFE( · Notificación)? — /, ""),
+							onOpen: () => {
+								markNotificationAsRead(m.id);
+								router.push(m.link ?? "/admin/notifications?categoria=pj");
+							},
+						});
+					}
+					if (movimientosPj.length > 3) {
+						showNotificationToast({
+							id: "pj-resumen",
+							icon: pj.icon,
+							iconClass: pj.soft,
+							title: "Movimientos nuevos en el SISFE",
+							message: `Y ${movimientosPj.length - 3} más en otros expedientes.`,
+							onOpen: () => router.push("/admin/notifications?categoria=pj"),
+						});
+					}
+					window.dispatchEvent(new Event(PJ_MOVIMIENTO_EVENTO));
 				}
 				const urgentes = formattedNotifications.filter(
 					(n: Notification) => esPrioritaria(n) && !previouslySeen?.has(n.id),

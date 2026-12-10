@@ -4,6 +4,7 @@
 // SISFE (las trae la sincronización; ver Configuración → Conexiones).
 
 import { AlertTriangle, Bell, FileText, Gavel, Loader2, Scale } from "lucide-react";
+import { PJ_MOVIMIENTO_EVENTO } from "@/components/notification-provider";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
@@ -52,20 +53,32 @@ export function SisfeCasoView({ caseId }: { caseId: number | string }) {
 	useEffect(() => {
 		if (!token) return;
 		let cancelado = false;
-		(async () => {
+		const cargar = async () => {
 			try {
 				const res = await fetch(SISFE_CASO_ENDPOINT(caseId), {
 					headers: { Authorization: `Bearer ${token}` },
 				});
 				if (!res.ok) throw new Error(await apiErrorMessage(res, "No se pudo cargar el SISFE"));
 				const data = await res.json();
-				if (!cancelado) setExpedientes(data);
+				if (!cancelado) {
+					setExpedientes(data);
+					setError(null);
+				}
 			} catch (err) {
 				if (!cancelado) setError(err instanceof Error ? err.message : "No se pudo cargar el SISFE");
 			}
-		})();
+		};
+		cargar();
+		// Se actualiza sola: cuando llega el aviso de un movimiento y, por si este
+		// usuario no recibe los avisos del caso, cada 2 minutos con la pestaña a la vista.
+		const intervalo = setInterval(() => {
+			if (document.visibilityState === "visible") cargar();
+		}, 2 * 60_000);
+		window.addEventListener(PJ_MOVIMIENTO_EVENTO, cargar);
 		return () => {
 			cancelado = true;
+			clearInterval(intervalo);
+			window.removeEventListener(PJ_MOVIMIENTO_EVENTO, cargar);
 		};
 	}, [caseId, token]);
 

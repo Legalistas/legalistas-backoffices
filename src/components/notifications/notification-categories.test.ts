@@ -11,6 +11,7 @@ describe("getCategory", () => {
 		expect(getCategory("evento").key).toBe("eventos");
 		expect(getCategory("plazo_hoy").key).toBe("eventos");
 		expect(getCategory("cierre_reclamo").key).toBe("caja");
+		expect(getCategory("sisfe_novedad").key).toBe("pj");
 	});
 
 	test("unknown types fall into otros", () => {

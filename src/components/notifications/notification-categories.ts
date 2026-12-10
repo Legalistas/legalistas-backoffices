@@ -2,6 +2,7 @@ import {
 	AtSign,
 	Calendar,
 	Info,
+	Landmark,
 	ListTodo,
 	type LucideIcon,
 	Scale,
@@ -56,6 +57,15 @@ export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
 		types: ["case", "cases", "consulta", "LIQUIDATION"],
 		text: "text-amber-600 dark:text-amber-400",
 		soft: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
+	},
+	{
+		key: "pj",
+		label: "SISFE",
+		icon: Landmark,
+		// Movements of our files in the SISFE and the "not synced today" notice.
+		types: ["sisfe_novedad", "sisfe_sin_sincronizar"],
+		text: "text-orange-600 dark:text-orange-400",
+		soft: "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300",
 	},
 	{
 		key: "eventos",

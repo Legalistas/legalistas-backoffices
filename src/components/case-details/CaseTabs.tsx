@@ -52,7 +52,7 @@ const TABS = [
 	{ value: "gastos", label: "Gastos" },
 	{ value: "consultations", label: "Consultas" },
 	{ value: "informe", label: "Informe" },
-	{ value: "sisfe", label: "SISFE" },
+	{ value: "sisfe", label: "PJ" },
 	{ value: "ia", label: "Análisis" },
 ] as const;
 
