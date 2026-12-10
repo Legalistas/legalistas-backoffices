@@ -3,6 +3,7 @@
 import { useSession } from "next-auth/react";
 import { type CSSProperties, useEffect, useState, useSyncExternalStore } from "react";
 import { io } from "socket.io-client";
+import { useRolePermissions } from "@/hooks/useRolePermissions";
 import { cn } from "@/lib/utils";
 
 // Christmas decoration (04/12/2026): string of lights on top, light snow, a
@@ -51,6 +52,9 @@ const COPOS = Array.from({ length: 18 }, (_, i) => ({
 }));
 
 export function AdornoNavidad() {
+	// Santa and the Grinch are for the internal team only; representatives (external
+	// lawyers) just get the lights and the snow.
+	const { isLawyer: esRepresentante } = useRolePermissions();
 	return (
 		<>
 			<div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[55] flex h-[22px] overflow-hidden">
@@ -90,8 +94,12 @@ export function AdornoNavidad() {
 					</span>
 				))}
 			</div>
-			<PapaNoel />
-			<Grinch />
+			{!esRepresentante && (
+				<>
+					<PapaNoel />
+					<Grinch />
+				</>
+			)}
 		</>
 	);
 }
