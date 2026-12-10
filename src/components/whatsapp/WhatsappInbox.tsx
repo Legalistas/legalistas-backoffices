@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Loader2, MailWarning, MessageCircle, Plus, Search, Send, UserRound } from "lucide-react";
+import { ArrowLeft, ChevronDown, Loader2, MailWarning, MessageCircle, Plus, Search, Send, UserRound } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -30,6 +30,8 @@ interface Conversacion {
 	leadId: number | null;
 	/** New consultation of Potenciales (bot): its state. */
 	potencial: string | null;
+	/** "Campañas y agendas": the campaign it got (the chosen one, or the last); null = agenda only. */
+	campana?: { id: number; nombre: string } | null;
 	lastMessage: { body: string | null; direction: "INBOUND" | "OUTBOUND"; hasMedia: boolean } | null;
 }
 
@@ -90,6 +92,37 @@ const LECTURA = [
 ] as const;
 type Lectura = (typeof LECTURA)[number]["valor"];
 
+interface CampanaBandeja {
+	id: number;
+	nombre: string;
+}
+
+/** Campaign filter of "Campañas y agendas": "" all (grouped), "0" agenda only, or a campaign id. */
+const SIN_CAMPANA = "0";
+
+interface Grupo {
+	clave: string;
+	nombre: string;
+	conversaciones: Conversacion[];
+}
+
+/** Groups the list by campaign, in the order of `campanas` (newest first), agenda-only last. */
+const agrupar = (cs: Conversacion[], campanas: CampanaBandeja[]): Grupo[] => {
+	const porClave = new Map<string, Grupo>();
+	for (const c of cs) {
+		const clave = c.campana ? String(c.campana.id) : SIN_CAMPANA;
+		let g = porClave.get(clave);
+		if (!g) {
+			g = { clave, nombre: c.campana?.nombre ?? "Agendas, sin campaña", conversaciones: [] };
+			porClave.set(clave, g);
+		}
+		g.conversaciones.push(c);
+	}
+	const orden = new Map(campanas.map((c, i) => [String(c.id), i]));
+	const pos = (g: Grupo) => (g.clave === SIN_CAMPANA ? Number.MAX_SAFE_INTEGER : (orden.get(g.clave) ?? campanas.length));
+	return [...porClave.values()].sort((a, b) => pos(a) - pos(b));
+};
+
 /** Badge of a Potenciales consultation (FACTIBLE already shows "Lead"). */
 const POTENCIAL: Record<string, string> = {
 	BOT: "Bot",
@@ -137,6 +170,9 @@ export default function WhatsappInbox() {
 	const [bandeja, setBandeja] = useState<Bandeja>("contactos");
 	const [area, setArea] = useState<Area>("");
 	const [lectura, setLectura] = useState<Lectura>("");
+	const [campana, setCampana] = useState("");
+	const [campanas, setCampanas] = useState<CampanaBandeja[]>([]);
+	const [cerrados, setCerrados] = useState<Set<string>>(new Set());
 	// Pauta y Orgánicas son consultas nuevas: todavía no son leads de nadie.
 	const consultasNuevas = bandeja === "pauta" || bandeja === "organicas";
 	const filtrarMias = !!soyVendedora && soloMias && !consultasNuevas;
@@ -218,13 +254,22 @@ export default function WhatsappInbox() {
 			if (filtrarMias) params.set("sellerId", miId);
 			if (area) params.set("area", area);
 			if (lectura) params.set("leido", lectura);
+			if (bandeja === "campanas" && campana) params.set("campanaId", campana);
 			const r = await api<{ data: Conversacion[] }>(`/conversations?${params}`);
 			setConversaciones(r.data);
 		} catch (err) {
 			setConversaciones((prev) => prev ?? []);
 			toast.error((err as Error).message);
 		}
-	}, [api, token, busqueda, soyVendedora, filtrarMias, miId, bandeja, area, lectura]);
+	}, [api, token, busqueda, soyVendedora, filtrarMias, miId, bandeja, area, lectura, campana]);
+
+	// Campaigns of the "Campañas y agendas" tab: its selector and group order.
+	useEffect(() => {
+		if (!token || bandeja !== "campanas") return;
+		api<{ data: CampanaBandeja[] }>("/conversations/campanas")
+			.then((r) => setCampanas(r.data))
+			.catch(() => {});
+	}, [api, token, bandeja]);
 
 	const cargarHilo = useCallback(
 		async (id: number) => {
@@ -322,6 +367,54 @@ export default function WhatsappInbox() {
 		}
 	};
 
+	/** "Campañas y agendas" with no campaign chosen: the list goes in one group per campaign. */
+	const agrupada = bandeja === "campanas" && !campana;
+
+	const fila = (c: Conversacion) => (
+		<button
+			key={c.id}
+			type="button"
+			onClick={() => {
+				setNuevo(false);
+				setAbierta(c.id);
+			}}
+			className={cn(
+				"flex w-full items-start gap-3 border-b border-border px-4 py-3 text-left transition-colors hover:bg-muted/50",
+				abierta === c.id && "bg-muted",
+			)}
+		>
+			<div className="min-w-0 flex-1">
+				<div className="flex items-baseline justify-between gap-2">
+					<span className={cn("truncate text-sm", c.unreadCount ? "font-semibold" : "font-medium")}>
+						{nombre(c)}
+						{c.leadId && (
+							<span className="ml-1.5 rounded bg-sky-100 px-1.5 py-px align-middle text-[10px] font-semibold text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">
+								Lead
+							</span>
+						)}
+						{c.potencial && POTENCIAL[c.potencial] && (
+							<span className="ml-1.5 rounded bg-amber-100 px-1.5 py-px align-middle text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+								{POTENCIAL[c.potencial]}
+							</span>
+						)}
+					</span>
+					<span className="shrink-0 text-xs text-muted-foreground">{cuando(c.lastMessageAt)}</span>
+				</div>
+				<div className="mt-0.5 flex items-center justify-between gap-2">
+					<span className="truncate text-xs text-muted-foreground">
+						{c.lastMessage?.direction === "OUTBOUND" && "Vos: "}
+						{c.lastMessage?.body || (c.lastMessage?.hasMedia ? "📎 Adjunto" : "")}
+					</span>
+					{c.unreadCount > 0 && (
+						<span className="shrink-0 rounded-full bg-green-600 px-1.5 text-[11px] font-semibold text-white">
+							{c.unreadCount}
+						</span>
+					)}
+				</div>
+			</div>
+		</button>
+	);
+
 	return (
 		<div className="space-y-4">
 			<div>
@@ -414,6 +507,25 @@ export default function WhatsappInbox() {
 								))}
 							</select>
 						</div>
+						{bandeja === "campanas" && (
+							<select
+								value={campana}
+								onChange={(e) => {
+									setCampana(e.target.value);
+									setConversaciones(null);
+								}}
+								aria-label="Campaña"
+								className="mt-2 h-8 w-full rounded-md border border-input bg-background px-2 text-sm"
+							>
+								<option value="">Todas las campañas (separadas)</option>
+								{campanas.map((c) => (
+									<option key={c.id} value={String(c.id)}>
+										{c.nombre}
+									</option>
+								))}
+								<option value={SIN_CAMPANA}>Agendas, sin campaña</option>
+							</select>
+						)}
 						{soyVendedora && !consultasNuevas && (
 							<div className="mt-2 grid grid-cols-2 gap-2">
 								{[true, false].map((mias) => (
@@ -446,57 +558,51 @@ export default function WhatsappInbox() {
 								<MessageCircle className="h-8 w-8 opacity-40" />
 								{busqueda.trim()
 									? "No hay conversaciones con esa búsqueda."
-									: area || lectura
+									: area || lectura || (bandeja === "campanas" && campana)
 										? "No hay conversaciones con estos filtros."
 										: filtrarMias
 										? "Ninguna de tus leads tiene conversación todavía."
 										: "Todavía no llegó ningún mensaje."}
 							</div>
 						) : (
-							conversaciones.map((c) => (
-								<button
-									key={c.id}
-									type="button"
-									onClick={() => {
-										setNuevo(false);
-										setAbierta(c.id);
-									}}
-									className={cn(
-										"flex w-full items-start gap-3 border-b border-border px-4 py-3 text-left transition-colors hover:bg-muted/50",
-										abierta === c.id && "bg-muted",
-									)}
-								>
-									<div className="min-w-0 flex-1">
-										<div className="flex items-baseline justify-between gap-2">
-											<span className={cn("truncate text-sm", c.unreadCount ? "font-semibold" : "font-medium")}>
-												{nombre(c)}
-												{c.leadId && (
-													<span className="ml-1.5 rounded bg-sky-100 px-1.5 py-px align-middle text-[10px] font-semibold text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">
-														Lead
+							agrupada ? (
+								agrupar(conversaciones, campanas).map((g) => {
+									const cerrado = cerrados.has(g.clave);
+									const sinLeer = g.conversaciones.filter((c) => c.unreadCount > 0).length;
+									return (
+										<section key={g.clave} aria-label={g.nombre}>
+											<button
+												type="button"
+												aria-expanded={!cerrado}
+												onClick={() =>
+													setCerrados((prev) => {
+														const next = new Set(prev);
+														if (next.has(g.clave)) next.delete(g.clave);
+														else next.add(g.clave);
+														return next;
+													})
+												}
+												className="sticky top-0 z-10 flex w-full items-center gap-2 border-b border-border bg-muted/90 px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground backdrop-blur hover:text-foreground"
+											>
+												<ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform", cerrado && "-rotate-90")} />
+												<span className="truncate">{g.nombre}</span>
+												<span className="ml-auto shrink-0 tabular-nums">{g.conversaciones.length}</span>
+												{sinLeer > 0 && (
+													<span
+														className="shrink-0 rounded-full bg-green-600 px-1.5 text-[11px] font-semibold normal-case text-white"
+														title="Conversaciones sin leer"
+													>
+														{sinLeer}
 													</span>
 												)}
-												{c.potencial && POTENCIAL[c.potencial] && (
-													<span className="ml-1.5 rounded bg-amber-100 px-1.5 py-px align-middle text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-														{POTENCIAL[c.potencial]}
-													</span>
-												)}
-											</span>
-											<span className="shrink-0 text-xs text-muted-foreground">{cuando(c.lastMessageAt)}</span>
-										</div>
-										<div className="mt-0.5 flex items-center justify-between gap-2">
-											<span className="truncate text-xs text-muted-foreground">
-												{c.lastMessage?.direction === "OUTBOUND" && "Vos: "}
-												{c.lastMessage?.body || (c.lastMessage?.hasMedia ? "📎 Adjunto" : "")}
-											</span>
-											{c.unreadCount > 0 && (
-												<span className="shrink-0 rounded-full bg-green-600 px-1.5 text-[11px] font-semibold text-white">
-													{c.unreadCount}
-												</span>
-											)}
-										</div>
-									</div>
-								</button>
-							))
+											</button>
+											{!cerrado && g.conversaciones.map(fila)}
+										</section>
+									);
+								})
+							) : (
+								conversaciones.map(fila)
+							)
 						)}
 					</div>
 				</div>
