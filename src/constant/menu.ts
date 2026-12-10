@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { CAJA_ADMIN_ROLES } from "@/constant/caja";
 import { RRHH_REPORTE_ROLES, TEAM_ACCESS_ROLES } from "@/constant/rrhh";
+import { ESCRITOS_ROLES } from "@/constant/escritos";
 import { Role } from "@/constant/user";
 import type { MenuSection, NavItem } from "@/types/navigation";
 
@@ -185,6 +186,12 @@ export const MENU_SECTIONS: MenuSection[] = [
         name: "Plantillas de escritos",
         path: "/admin/escritos/plantillas",
         roles: LEGAL_INTERNO,
+      },
+      {
+        icon: FileText,
+        name: "Escritos",
+        path: "/admin/escritos",
+        roles: ESCRITOS_ROLES,
       },
       {
         icon: Wrench,

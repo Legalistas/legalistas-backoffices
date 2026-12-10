@@ -1,0 +1,96 @@
+/*
+ * Estilos del contenido del escrito dentro de la hoja A4.
+ * Espejo de cssDocumento() del backend (src/modules/escritos/utils/documento.ts)
+ * para que el corte de páginas del editor coincida con el PDF.
+ * Si cambiás algo acá, cambialo allá.
+ */
+.escrito-hoja .ProseMirror {
+	outline: none;
+	color: #000;
+	font-family: var(--eh-fuente);
+	font-size: var(--eh-tamano);
+	line-height: var(--eh-interlineado);
+	white-space: pre-wrap;
+	word-wrap: break-word;
+}
+.escrito-hoja .ProseMirror p {
+	margin: 0 0 0.5em;
+}
+.escrito-hoja .ProseMirror h1,
+.escrito-hoja .ProseMirror h2,
+.escrito-hoja .ProseMirror h3 {
+	margin: 0 0 0.5em;
+	line-height: 1.2;
+	font-weight: bold;
+}
+.escrito-hoja .ProseMirror h1 {
+	font-size: 1.5em;
+}
+.escrito-hoja .ProseMirror h2 {
+	font-size: 1.25em;
+}
+.escrito-hoja .ProseMirror h3 {
+	font-size: 1.1em;
+}
+.escrito-hoja .ProseMirror ul,
+.escrito-hoja .ProseMirror ol {
+	margin: 0 0 0.5em;
+	padding-left: 1.5em;
+}
+.escrito-hoja .ProseMirror ul {
+	list-style: disc;
+}
+.escrito-hoja .ProseMirror ol {
+	list-style: decimal;
+}
+.escrito-hoja .ProseMirror li p {
+	margin: 0;
+}
+.escrito-hoja .ProseMirror blockquote {
+	margin: 0 0 0.5em 2em;
+}
+.escrito-hoja .ProseMirror strong {
+	font-weight: bold;
+}
+.escrito-hoja .ProseMirror a {
+	color: inherit;
+	text-decoration: underline;
+}
+
+/* Salto de página manual: en el PDF ocupa 0; acá se ve como una línea. */
+.escrito-hoja .ProseMirror .page-break {
+	position: relative;
+	height: 0;
+	margin: 0;
+	border-top: 2px dashed #94a3b8;
+	cursor: pointer;
+}
+.escrito-hoja .ProseMirror .page-break::after {
+	content: "Salto de página";
+	position: absolute;
+	top: -0.75em;
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 0 8px;
+	background: #fff;
+	color: #64748b;
+	font: 11px/1.5 system-ui, sans-serif;
+}
+.escrito-hoja .ProseMirror .page-break.ProseMirror-selectednode {
+	border-top-color: var(--color-primary, #09a4b5);
+}
+
+/* Variables sin completar ({{CARATULA}}): solo visual. */
+.escrito-hoja .ProseMirror .escrito-variable {
+	background: #fef3c7;
+	border-radius: 2px;
+	box-shadow: 0 0 0 1px #fcd34d;
+}
+
+.escrito-hoja .ProseMirror p.is-editor-empty:first-child::before {
+	content: attr(data-placeholder);
+	float: left;
+	height: 0;
+	color: #9ca3af;
+	pointer-events: none;
+}
