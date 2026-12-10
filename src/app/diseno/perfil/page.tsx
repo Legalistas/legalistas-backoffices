@@ -651,7 +651,7 @@ function TabPreferencias() {
 					</motion.span>
 					<span className="flex flex-1 flex-col">
 						<span className="text-sm font-semibold text-slate-900">Decoración navideña</span>
-						<span className="text-xs text-slate-600">Papá Noel, el Grinch y compañía</span>
+						<span className="text-xs text-slate-600">Krampus, el Grinch y compañía</span>
 					</span>
 					<Interruptor on={navidad} onChange={setNavidad} label="Decoración navideña" />
 				</div>

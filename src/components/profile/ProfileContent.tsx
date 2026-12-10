@@ -605,16 +605,16 @@ export default function ProfileContent() {
 								<Switch id="adorno-navidad" checked={navidad.encendido} onCheckedChange={navidad.setEncendido} />
 							</label>
 
-							{/* Solo Jonatan (562): Papá Noel o el Grinch a mano para todos los que tienen el adorno prendido. */}
+							{/* Solo Jonatan (562): Krampus o el Grinch a mano para todos los que tienen el adorno prendido. */}
 							{Number(session?.user?.id) === 562 &&
 								[
 									{
 										clave: "papa-noel",
-										titulo: "Papá Noel para todos",
+										titulo: "Krampus para todos",
 										desc: "Lo hace pasar ahora en la pantalla de todos los conectados con la decoración prendida",
 										url: PAPA_NOEL_ENDPOINT,
-										emoji: "🎅",
-										aviso: "Papá Noel en camino",
+										emoji: "👹",
+										aviso: "Krampus en camino",
 									},
 									{
 										clave: "grinch",

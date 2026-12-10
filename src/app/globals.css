@@ -508,7 +508,7 @@
 	animation: navidad-chispa 0.7s ease-out 0.25s both;
 }
 
-/* Santa's sleigh: crosses from left to right in 16 s, bobbing gently. */
+/* Krampus' sleigh: crosses from left to right in 16 s, bobbing gently. */
 @keyframes navidad-cruzar {
 	from {
 		transform: translate3d(-320px, 0, 0);

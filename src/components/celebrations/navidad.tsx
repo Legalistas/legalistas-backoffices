@@ -7,8 +7,8 @@ import { useRolePermissions } from "@/hooks/useRolePermissions";
 import { cn } from "@/lib/utils";
 
 // Christmas decoration (04/12/2026): string of lights on top, light snow, a
-// little tree on success toasts and Santa's sleigh crossing the screen every
-// 5 minutes (09/12/2026). Shown from Dec 1 to Jan 6; each person can turn
+// little tree on success toasts and Krampus' sleigh crossing the screen every
+// 5 minutes (09/12/2026; Krampus replaced Santa on 10/12/2026). Shown from Dec 1 to Jan 6; each person can turn
 // it off in Configuración > Apariencia. Saved in this browser, per user, so it
 // needs no migration (another computer starts with it on).
 
@@ -52,7 +52,7 @@ const COPOS = Array.from({ length: 18 }, (_, i) => ({
 }));
 
 export function AdornoNavidad() {
-	// Santa and the Grinch are for the internal team only; representatives (external
+	// Krampus and the Grinch are for the internal team only; representatives (external
 	// lawyers) just get the lights and the snow.
 	const { isLawyer: esRepresentante } = useRolePermissions();
 	return (
@@ -96,7 +96,7 @@ export function AdornoNavidad() {
 			</div>
 			{!esRepresentante && (
 				<>
-					<PapaNoel />
+					<Krampus />
 					<Grinch />
 				</>
 			)}
@@ -238,13 +238,14 @@ function GrinchSvg({ enojado }: { enojado: boolean }) {
 	);
 }
 
-// Santa: first pass shortly after entering, then every 5 minutes (and on demand,
-// when Jonatan sends it to everyone).
+// Krampus (10/12/2026, replaces Santa): first pass shortly after entering, then
+// every 5 minutes (and on demand, when Jonatan sends it to everyone). The socket
+// event and the endpoint keep the "papa-noel" name so the backend needs no change.
 const PRIMERA_PASADA_MS = 20_000;
 const CADA_MS = 5 * 60_000;
 
-/** Santa's sleigh flying across the top of the screen from time to time. */
-function PapaNoel() {
+/** Krampus' sleigh, pulled by goats, flying across the top of the screen from time to time. */
+function Krampus() {
 	const { data: session } = useSession();
 	const token = session?.user?.accessToken;
 	const [pasada, setPasada] = useState(0);
@@ -272,47 +273,47 @@ function PapaNoel() {
 			clearInterval(intervalo);
 		};
 	}, []);
-	const [regalos, setRegalos] = useState<RegaloCayendo[]>([]);
-	const tirarRegalos = (e: React.MouseEvent) => {
+	const [carbones, setCarbones] = useState<CarbonCayendo[]>([]);
+	const tirarCarbon = (e: React.MouseEvent) => {
 		const nuevos = Array.from({ length: 6 }, (_, i) => ({
-			id: ++idRegalo,
+			id: ++idCarbon,
 			x: e.clientX + (Math.random() - 0.5) * 60,
 			y: e.clientY,
 			dx: (Math.random() - 0.5) * 220,
 			giro: (Math.random() - 0.5) * 720,
 			demora: i * 0.08,
-			color: COLORES_REGALO[Math.floor(Math.random() * COLORES_REGALO.length)],
+			forma: i % FORMAS_CARBON.length,
 		}));
-		setRegalos((r) => [...r, ...nuevos]);
+		setCarbones((c) => [...c, ...nuevos]);
 	};
-	const quitar = (id: number) => setRegalos((r) => r.filter((g) => g.id !== id));
+	const quitar = (id: number) => setCarbones((c) => c.filter((g) => g.id !== id));
 	if (!pasada) return null;
 	return (
 		<>
 			{/* The key restarts the animation on every pass; it ends off screen. */}
 			<div key={pasada} className="navidad-trineo pointer-events-none fixed left-0 top-[12vh] z-[56] w-[280px]">
 				<div className="navidad-trineo-globo absolute -top-9 right-6 w-max rounded-xl border border-red-800/30 bg-white px-3 py-1.5 text-xs font-bold text-red-700 shadow-md after:absolute after:-bottom-1.5 after:right-8 after:h-3 after:w-3 after:rotate-45 after:border-b after:border-r after:border-red-800/30 after:bg-white dark:bg-zinc-900 dark:text-red-300 dark:after:bg-zinc-900">
-					¡Ho, ho, ho! ¡Feliz Navidad! 🎄
+					¿Quién se portó mal este año? 😈
 				</div>
 				<button
 					type="button"
-					title="¡Jo jo jo! Tocá para recibir regalos"
-					aria-label="Papá Noel: tocá para recibir regalos"
-					onClick={tirarRegalos}
+					title="Tocá a Krampus… si te animás"
+					aria-label="Krampus: tocá para recibir carbón"
+					onClick={tirarCarbon}
 					className="navidad-trineo-vuelo pointer-events-auto block w-full cursor-pointer border-0 bg-transparent p-0"
 				>
-					<TrineoSvg />
+					<KrampusSvg />
 				</button>
 			</div>
 			<div aria-hidden className="pointer-events-none fixed inset-0 z-[57] overflow-hidden">
-				{regalos.map((g) => (
+				{carbones.map((g) => (
 					<div
 						key={g.id}
 						className="navidad-regalo absolute"
 						style={
 							{
-								left: g.x - 14,
-								top: g.y - 14,
+								left: g.x - 12,
+								top: g.y - 12,
 								"--dx": `${g.dx}px`,
 								"--giro": `${g.giro}deg`,
 								animationDelay: `${g.demora}s`,
@@ -320,7 +321,7 @@ function PapaNoel() {
 						}
 						onAnimationEnd={() => quitar(g.id)}
 					>
-						<Regalo color={g.color} />
+						<Carbon forma={g.forma} />
 					</div>
 				))}
 			</div>
@@ -328,95 +329,124 @@ function PapaNoel() {
 	);
 }
 
-type RegaloCayendo = { id: number; x: number; y: number; dx: number; giro: number; demora: number; color: string };
-let idRegalo = 0;
-const COLORES_REGALO = ["#dc2626", "#16a34a", "#2563eb", "#9333ea", "#f59e0b"];
+type CarbonCayendo = { id: number; x: number; y: number; dx: number; giro: number; demora: number; forma: number };
+let idCarbon = 0;
+const FORMAS_CARBON = [
+	"M4 9 L10 3 L18 4 L22 11 L19 19 L10 21 L3 16 Z",
+	"M3 12 L7 4 L15 2 L21 7 L20 16 L13 21 L5 19 Z",
+	"M5 6 L13 2 L21 6 L22 14 L16 21 L7 20 L2 13 Z",
+];
 
-function Regalo({ color }: { color: string }) {
+/** A lump of coal, for those who misbehaved. */
+function Carbon({ forma }: { forma: number }) {
 	return (
-		<svg width="28" height="28" viewBox="0 0 28 28">
-			<rect x="3" y="11" width="22" height="15" rx="2" fill={color} />
-			<rect x="1" y="7" width="26" height="6" rx="1.5" fill={color} stroke="#00000022" />
-			<rect x="12" y="7" width="4" height="19" fill="#fde047" />
-			<path d="M14 7c-3-5-8-5-8-2s5 2 8 2zm0 0c3-5 8-5 8-2s-5 2-8 2z" fill="#fde047" stroke="#ca8a04" strokeWidth="0.8" />
+		<svg width="24" height="24" viewBox="0 0 24 24">
+			<path d={FORMAS_CARBON[forma]} fill="#1c1917" stroke="#44403c" strokeWidth="0.8" strokeLinejoin="round" />
+			<path d="M8 7 L12 5.5 L14 8" stroke="#78716c" strokeWidth="1.1" fill="none" strokeLinecap="round" />
+			<circle cx="15" cy="14" r="1.1" fill="#f97316" opacity=".7" />
 		</svg>
 	);
 }
 
-function Reno({ x, nariz }: { x: number; nariz?: boolean }) {
+/** Black goat with curved horns, a goatee and a cowbell. */
+function Cabra({ x, guia }: { x: number; guia?: boolean }) {
 	return (
 		<g transform={`translate(${x} 0)`}>
 			{/* legs (galloping) */}
-			<g className="navidad-patas-a" stroke="#6b3e1f" strokeWidth="2.4" strokeLinecap="round">
+			<g className="navidad-patas-a" stroke="#1c1917" strokeWidth="2.4" strokeLinecap="round">
 				<line x1="6" y1="52" x2="1" y2="63" />
 				<line x1="25" y1="52" x2="31" y2="62" />
 			</g>
-			<g className="navidad-patas-b" stroke="#5a3218" strokeWidth="2.4" strokeLinecap="round">
+			<g className="navidad-patas-b" stroke="#0c0a09" strokeWidth="2.4" strokeLinecap="round">
 				<line x1="9" y1="52" x2="13" y2="63" />
 				<line x1="22" y1="52" x2="18" y2="63" />
 			</g>
-			{/* body, tail, neck and head */}
-			<ellipse cx="16" cy="47" rx="15" ry="7.5" fill="#8b5a2b" />
-			<ellipse cx="1.5" cy="44" rx="3" ry="2.2" fill="#f5f5f4" />
-			<path d="M26 44 Q31 35 33 31 L38 33 Q34 40 31 47 Z" fill="#8b5a2b" />
-			<ellipse cx="38" cy="30" rx="6.5" ry="4.6" fill="#8b5a2b" />
-			<ellipse cx="42.5" cy="31.5" rx="3.2" ry="2.6" fill="#a0693a" />
-			<circle cx="38.5" cy="28.4" r="1" fill="#1c1917" />
-			<circle cx="45.5" cy="31.4" r={nariz ? 2.3 : 1.4} fill={nariz ? "#ef4444" : "#3f2a1a"} className={nariz ? "navidad-nariz" : undefined} />
-			{/* antlers */}
-			<g stroke="#a16207" strokeWidth="1.6" strokeLinecap="round" fill="none">
-				<path d="M35 26 L31 17 M32.5 20 L28 18.5 M31.5 18.5 L32.5 14" />
-				<path d="M38 25.5 L39 16 M38.6 19.5 L42.5 16.5 M39 17 L37 13.5" />
-			</g>
-			<path d="M33.5 25.5 L30 23 L34.5 23.5 Z" fill="#6b3e1f" />
-			{/* collar with bell */}
-			<path d="M28.5 39 Q31 42 34 39" stroke="#b91c1c" strokeWidth="2.2" fill="none" />
-			<circle cx="31.3" cy="41.6" r="1.5" fill="#facc15" />
+			{/* shaggy body, tail, neck and head */}
+			<ellipse cx="16" cy="47" rx="15" ry="7.5" fill="#292524" />
+			<path d="M3 52 l2 3 2-3 2 3 2-3 2 3 2-3 2 3 2-3 2 3 2-3 2 3 2-3" stroke="#292524" strokeWidth="1.6" fill="none" />
+			<path d="M1.5 43 l-3 -3 4 1 Z" fill="#292524" />
+			<path d="M26 44 Q31 35 33 31 L38 33 Q34 40 31 47 Z" fill="#292524" />
+			<ellipse cx="38.5" cy="30.5" rx="6.5" ry="4.2" fill="#292524" />
+			<ellipse cx="43" cy="32" rx="2.8" ry="2.3" fill="#44403c" />
+			<path d="M40 34 L41.5 40 L43.5 34.5 Z" fill="#57534e" />
+			<circle cx="38.6" cy="28.8" r="1.1" fill={guia ? "#ef4444" : "#facc15"} className={guia ? "navidad-nariz" : undefined} />
+			{/* curved horns and ear */}
+			<path d="M35.5 26.5 Q31 19 26 21 Q30 21.5 33.5 27.5 Z" fill="#a8a29e" />
+			<path d="M38 26 Q35.5 17.5 30 18 Q34 19.5 36 26.5 Z" fill="#d6d3d1" />
+			<path d="M33.5 28 L28.5 29 L33 30.5 Z" fill="#1c1917" />
+			{/* collar with cowbell */}
+			<path d="M28.5 39 Q31 42 34 39" stroke="#7f1d1d" strokeWidth="2.2" fill="none" />
+			<path d="M29.6 41 H33 L33.6 45 H29 Z" fill="#78716c" />
+			<circle cx="31.3" cy="45.4" r=".8" fill="#44403c" />
 		</g>
 	);
 }
 
-function TrineoSvg() {
+function KrampusSvg() {
 	return (
-		<svg viewBox="0 0 280 90" className="w-full overflow-visible drop-shadow-[0_3px_4px_rgba(0,0,0,0.25)]">
-			{/* magic trail */}
-			<g className="navidad-estela" fill="#fde047">
-				<circle cx="-6" cy="70" r="2" />
-				<circle cx="-20" cy="63" r="1.5" opacity=".8" />
-				<circle cx="-34" cy="72" r="1.2" opacity=".6" />
-				<circle cx="-48" cy="66" r="1" opacity=".4" />
-				<path d="M-14 76 l1.2 2.6 2.6 1.2 -2.6 1.2 -1.2 2.6 -1.2 -2.6 -2.6 -1.2 2.6 -1.2z" />
-				<path d="M-40 58 l.9 2 2 .9 -2 .9 -.9 2 -.9 -2 -2 -.9 2 -.9z" opacity=".7" />
+		<svg viewBox="0 0 280 90" className="w-full overflow-visible drop-shadow-[0_3px_4px_rgba(0,0,0,0.3)]">
+			{/* trail of embers */}
+			<g className="navidad-estela">
+				<circle cx="-6" cy="70" r="2" fill="#f97316" />
+				<circle cx="-20" cy="63" r="1.5" fill="#ef4444" opacity=".8" />
+				<circle cx="-34" cy="72" r="1.2" fill="#f97316" opacity=".6" />
+				<circle cx="-48" cy="66" r="1" fill="#ef4444" opacity=".4" />
+				<circle cx="-14" cy="79" r="1.3" fill="#facc15" opacity=".7" />
+				<circle cx="-40" cy="59" r=".9" fill="#facc15" opacity=".5" />
 			</g>
-			{/* reins */}
-			<path d="M84 56 Q130 46 150 50 Q175 44 198 49" stroke="#7c2d12" strokeWidth="1.3" fill="none" />
-			<path d="M84 60 Q120 58 150 55" stroke="#7c2d12" strokeWidth="1.1" fill="none" />
-			<Reno x={146} />
-			<Reno x={196} nariz />
-			{/* sack */}
-			<path d="M8 52 Q4 30 20 26 Q30 22 36 32 Q40 44 34 54 Z" fill="#92400e" />
-			<path d="M18 27 Q22 22 27 25" stroke="#78350f" strokeWidth="2" fill="none" />
-			<rect x="23" y="20" width="9" height="9" rx="1.5" fill="#16a34a" transform="rotate(-12 27 24)" />
-			<rect x="26.6" y="19.6" width="1.8" height="9" fill="#facc15" transform="rotate(-12 27 24)" />
-			{/* Santa */}
-			<path d="M40 52 Q40 32 52 30 Q66 30 68 50 Z" fill="#dc2626" />
-			<rect x="40" y="44" width="28" height="4" fill="#1c1917" />
-			<rect x="51.5" y="44" width="5" height="4" rx=".8" fill="#facc15" />
-			<path d="M64 38 Q76 40 82 50" stroke="#dc2626" strokeWidth="6" strokeLinecap="round" fill="none" />
-			<circle cx="83" cy="52" r="3.4" fill="#1c1917" />
-			<circle cx="56" cy="22" r="8" fill="#fcd9b6" />
-			<path d="M47.5 22 Q48 36 56 37 Q64 36 64.5 22 Q60 27 56 26.5 Q52 27 47.5 22 Z" fill="#fafaf9" />
-			<path d="M51.5 25.5 Q56 23.5 60.5 25.5" stroke="#e7e5e4" strokeWidth="2.6" strokeLinecap="round" fill="none" />
-			<circle cx="58.6" cy="20" r="1" fill="#1c1917" />
-			<circle cx="61.5" cy="22.8" r="1.6" fill="#f9a8a8" />
-			<path d="M47 17 Q52 3 66 8 Q62 11 61 15 Z" fill="#dc2626" />
-			<rect x="46" y="14.5" width="19" height="4.4" rx="2.2" fill="#fafaf9" />
-			<circle cx="67" cy="8.5" r="3" fill="#fafaf9" />
-			{/* sleigh */}
-			<path d="M2 50 H74 Q86 50 88 38 Q92 36 92 42 Q90 64 70 64 H16 Q2 64 2 50 Z" fill="#b91c1c" />
-			<path d="M8 55 H72" stroke="#facc15" strokeWidth="1.6" strokeDasharray="3 3" />
-			<path d="M10 64 L8 72 M66 64 L68 72" stroke="#a16207" strokeWidth="2.4" />
-			<path d="M-2 72 H80 Q96 72 98 62" stroke="#ca8a04" strokeWidth="3" strokeLinecap="round" fill="none" />
+			{/* chains instead of reins */}
+			<path d="M84 56 Q130 46 150 50 Q175 44 198 49" stroke="#71717a" strokeWidth="1.8" strokeDasharray="2.4 1.2" strokeLinecap="round" fill="none" />
+			<path d="M84 60 Q120 58 150 55" stroke="#71717a" strokeWidth="1.6" strokeDasharray="2.4 1.2" strokeLinecap="round" fill="none" />
+			<Cabra x={146} />
+			<Cabra x={196} guia />
+			{/* wicker basket full of coal */}
+			<path d="M8 52 L11 28 H35 L34 52 Z" fill="#a16207" />
+			<path d="M10 34 H35 M9.3 40 H34.6 M8.6 46 H34.3 M16 28 L15 52 M23 28 V52 M30 28 L30.5 52" stroke="#713f12" strokeWidth="1" />
+			<circle cx="15" cy="27" r="3.4" fill="#1c1917" />
+			<circle cx="22" cy="25.5" r="3.8" fill="#292524" />
+			<circle cx="29" cy="27" r="3.2" fill="#1c1917" />
+			{/* Krampus: shaggy body */}
+			<path d="M39 52 Q37 30 54 28 Q71 30 70 52 Z" fill="#292524" />
+			<path d="M41 36 l-3 2 M43 44 l-4 1 M67 37 l3 2 M68 45 l3 1 M50 31 l-1 -3 M58 31 l1 -3" stroke="#1c1917" strokeWidth="1.6" strokeLinecap="round" />
+			{/* arm holding the chain */}
+			<path d="M64 38 Q76 40 82 50" stroke="#292524" strokeWidth="6" strokeLinecap="round" fill="none" />
+			<path d="M81 49 l4 5 M83 48 l5 4 M80 51 l2 5" stroke="#0c0a09" strokeWidth="1.6" strokeLinecap="round" />
+			{/* arm raising a bundle of birch switches */}
+			<path d="M45 38 Q38 30 37 20" stroke="#292524" strokeWidth="5.5" strokeLinecap="round" fill="none" />
+			<g stroke="#78350f" strokeWidth="1.2" strokeLinecap="round">
+				<path d="M37 21 L31 -2" />
+				<path d="M37 21 L35 -4" />
+				<path d="M37 21 L39 -3" />
+				<path d="M37 21 L28 2" />
+				<path d="M37 21 L42 1" />
+			</g>
+			<rect x="34.5" y="17" width="5" height="3" rx="1" fill="#b91c1c" />
+			{/* horns */}
+			<path d="M50 14 Q41 6 44 -7 Q46 3 53.5 11 Z" fill="#d6d3d1" stroke="#78716c" strokeWidth=".7" />
+			<path d="M62 14 Q71 6 68 -7 Q66 3 58.5 11 Z" fill="#d6d3d1" stroke="#78716c" strokeWidth=".7" />
+			<path d="M45.5 0 L48 1 M46 5 L49 5.5 M66.5 0 L64 1 M66 5 L63 5.5" stroke="#a8a29e" strokeWidth=".8" />
+			{/* head with pointed ears */}
+			<path d="M47 17 L40 13 L46.5 21 Z" fill="#3f2a1f" />
+			<path d="M65 17 L72 13 L65.5 21 Z" fill="#3f2a1f" />
+			<ellipse cx="56" cy="20" rx="9" ry="9.5" fill="#3f2a1f" />
+			{/* angry brows and glowing eyes */}
+			<path d="M49.5 15 L54.5 17.5 M62.5 15 L57.5 17.5" stroke="#0c0a09" strokeWidth="1.6" strokeLinecap="round" />
+			<circle cx="52.5" cy="19" r="1.9" fill="#facc15" />
+			<circle cx="59.5" cy="19" r="1.9" fill="#facc15" />
+			<rect x="52.1" y="17.6" width=".8" height="2.8" rx=".4" fill="#0c0a09" />
+			<rect x="59.1" y="17.6" width=".8" height="2.8" rx=".4" fill="#0c0a09" />
+			{/* grin with fangs and the long tongue */}
+			<path d="M50.5 24 Q56 29.5 61.5 24 Q56 26 50.5 24 Z" fill="#0c0a09" />
+			<path d="M52 24.6 L53 26.6 L53.8 24.9 Z M60 24.6 L59 26.6 L58.2 24.9 Z" fill="#fafaf9" />
+			<path d="M55 26 Q53 33 57 37 Q60 40 58.5 43 Q62.5 40 60 35 Q58 31 58 26 Z" fill="#dc2626" />
+			<path d="M57 28 Q57.4 33 59 36" stroke="#991b1b" strokeWidth=".7" fill="none" />
+			{/* goatee */}
+			<path d="M51 27.5 L53.5 33 L55 28.5 Z M61 27.5 L58.8 33 L57.6 28.8 Z" fill="#1c1917" />
+			{/* black sleigh with red trim */}
+			<path d="M2 50 H74 Q86 50 88 38 Q92 36 92 42 Q90 64 70 64 H16 Q2 64 2 50 Z" fill="#1c1917" />
+			<path d="M8 55 H72" stroke="#b91c1c" strokeWidth="1.6" strokeDasharray="3 3" />
+			<path d="M10 64 L8 72 M66 64 L68 72" stroke="#52525b" strokeWidth="2.4" />
+			<path d="M-2 72 H80 Q96 72 98 62" stroke="#71717a" strokeWidth="3" strokeLinecap="round" fill="none" />
 		</svg>
 	);
 }
