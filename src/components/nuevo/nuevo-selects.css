@@ -1,0 +1,116 @@
+/*
+ * Selectores nativos del rediseño, al estilo de nextweb.com.ar: panel flotante
+ * con blur, opciones redondeadas, la elegida teñida con el acento y la flecha
+ * que gira al abrir. Usa el <select> personalizable (appearance: base-select);
+ * los navegadores que no lo soportan muestran el select normal con borde suave.
+ */
+[data-nuevo] select:not([multiple]) {
+	border-radius: 0.75rem;
+	transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+[data-nuevo] select:not([multiple]):hover {
+	border-color: rgb(203 213 225);
+}
+
+@supports (appearance: base-select) {
+	[data-nuevo] select:not([multiple]),
+	[data-nuevo] select:not([multiple])::picker(select) {
+		appearance: base-select;
+	}
+	[data-nuevo] select:not([multiple]) {
+		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	[data-nuevo] select:not([multiple]):open {
+		border-color: #09a4b5;
+		box-shadow: 0 0 0 4px rgb(9 164 181 / 0.15);
+	}
+	[data-nuevo] select:not([multiple])::picker-icon {
+		color: #94a3b8;
+		transition: rotate 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	[data-nuevo] select:not([multiple]):open::picker-icon {
+		rotate: 180deg;
+		color: #07808e;
+	}
+	[data-nuevo] select:not([multiple])::picker(select) {
+		min-width: anchor-size(width);
+		max-height: min(60vh, 22rem);
+		margin-block: 0.5rem;
+		padding: 0.375rem;
+		border: 1px solid rgb(226 232 240);
+		border-radius: 1rem;
+		background: rgb(255 255 255 / 0.94);
+		backdrop-filter: blur(16px);
+		color: #334155;
+		box-shadow:
+			0 24px 60px -16px rgb(16 41 58 / 0.28),
+			0 0 48px -24px rgb(9 164 181 / 0.55);
+		opacity: 0;
+		translate: 0 -6px;
+		transition-property: opacity, translate, display, overlay;
+		transition-duration: 0.18s;
+		transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+		transition-behavior: allow-discrete;
+	}
+	[data-nuevo] select:not([multiple]):open::picker(select) {
+		opacity: 1;
+		translate: 0;
+	}
+	@starting-style {
+		[data-nuevo] select:not([multiple]):open::picker(select) {
+			opacity: 0;
+			translate: 0 -6px;
+		}
+	}
+	[data-nuevo] select:not([multiple]) option {
+		display: flex;
+		align-items: center;
+		gap: 0.625rem;
+		cursor: pointer;
+		border-radius: 0.625rem;
+		padding: 0.5rem 0.625rem;
+		font-size: 14px;
+		transition: background-color 0.15s, color 0.15s;
+	}
+	[data-nuevo] select:not([multiple]) option::checkmark {
+		order: 1;
+		margin-left: auto;
+		color: #07808e;
+	}
+	[data-nuevo] select:not([multiple]) option:hover,
+	[data-nuevo] select:not([multiple]) option:focus-visible {
+		background: rgb(241 245 249);
+		color: #0f172a;
+		outline: none;
+	}
+	[data-nuevo] select:not([multiple]) option:focus-visible {
+		box-shadow: inset 0 0 0 1px rgb(9 164 181 / 0.5);
+	}
+	[data-nuevo] select:not([multiple]) option:checked {
+		background: rgb(9 164 181 / 0.1);
+		color: #065f69;
+		font-weight: 600;
+	}
+	[data-nuevo] select:not([multiple]) option:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	[data-nuevo] select:not([multiple]) optgroup {
+		font-size: 11px;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: #64748b;
+		padding: 0.375rem 0.625rem 0.125rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	[data-nuevo] select::picker(select),
+	[data-nuevo] select::picker-icon {
+		transition: none;
+	}
+}
