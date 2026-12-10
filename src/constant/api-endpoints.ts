@@ -471,6 +471,13 @@ export const CREDIT_CARD_SETTLE_ENDPOINT = (id: number) =>
 // CONTABLE - Gestor de Gastos e Ingresos (A Cobrar / A Pagar)
 // ============================================================================
 
+// Presupuestos (Gestor de Gastos e Ingresos): ítems por categoría + PDF.
+export const PRESUPUESTOS_ENDPOINT = `${API_BASE_URL}/accounting/presupuestos`;
+export const PRESUPUESTO_ENDPOINT = (id: number) => `${PRESUPUESTOS_ENDPOINT}/${id}`;
+export const PRESUPUESTO_PREVIEW_ENDPOINT = (id: number) => `${PRESUPUESTOS_ENDPOINT}/${id}/preview`;
+export const PRESUPUESTO_PDF_ENDPOINT = (id: number) => `${PRESUPUESTOS_ENDPOINT}/${id}/pdf`;
+export const PRESUPUESTO_CATEGORIAS_ENDPOINT = `${PRESUPUESTOS_ENDPOINT}/categorias`;
+export const PRESUPUESTO_CATEGORIA_ENDPOINT = (id: number) => `${PRESUPUESTO_CATEGORIAS_ENDPOINT}/${id}`;
 export const SCHEDULED_TX_ENDPOINT = `${API_BASE_URL}/accounting/scheduled`;
 export const SCHEDULED_TX_SUMMARY_ENDPOINT = `${API_BASE_URL}/accounting/scheduled/summary`;
 export const SCHEDULED_TX_BY_ID_ENDPOINT = (id: number) =>

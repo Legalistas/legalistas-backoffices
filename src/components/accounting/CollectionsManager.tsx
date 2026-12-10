@@ -4,6 +4,7 @@ import {
 	ArrowDownCircle,
 	ArrowUpCircle,
 	Ban,
+	Calculator,
 	CalendarClock,
 	ChevronLeft,
 	ChevronRight,
@@ -394,6 +395,12 @@ export default function CollectionsManager() {
 					<p className="text-sm text-muted-foreground">Controlá cobros, pagos y vencimientos</p>
 				</div>
 				<div className="flex items-center gap-2">
+					<Button variant="outline" asChild>
+						<Link href="/admin/accounting/presupuestos">
+							<Calculator className="mr-1.5 h-4 w-4" />
+							Presupuestos
+						</Link>
+					</Button>
 					<Button
 						variant="outline"
 						onClick={() => handleExport("xlsx")}
