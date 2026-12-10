@@ -28,7 +28,20 @@ const tokenDeVoz = async (accessToken: string) => {
 	});
 	const body = await res.json().catch(() => ({}));
 	if (!res.ok) throw new Error(body.error || body.message || `Error ${res.status}`);
-	return (body as { data: { token: string } }).data.token;
+	return (body as { data: { token: string; habilitadas?: boolean } }).data;
+};
+
+/** Meta has not enabled calling on the number yet (backend: llamadasHabilitadas). */
+const SIN_HABILITAR =
+	"WhatsApp todavía no habilitó las llamadas en nuestro número: Meta pide un límite de 2.000 conversaciones por día. Por ahora solo se puede escribir.";
+
+/** Readable text for a Voice SDK error instead of "ConnectionError (31005): …". */
+const motivoLlamada = (err: { code?: number; message?: string }) => {
+	if (err.code === 31005 || err.code === 31003)
+		return "La llamada no se pudo conectar. Puede que el cliente no haya dado permiso para que lo llamemos, o que WhatsApp todavía no tenga habilitadas las llamadas en el número.";
+	if (err.code === 31401 || err.code === 31208) return "El navegador no tiene permiso para usar el micrófono.";
+	if (err.code === 31000 || err.code === 31009) return "Se cortó la conexión con el servidor de llamadas. Probá de nuevo.";
+	return err.message ?? "Error de la llamada.";
 };
 
 /** Twilio Voice device of the inbox: places, receives and controls one call at a time. */
@@ -51,8 +64,9 @@ export function useLlamadas(accessToken: string | undefined) {
 			call.on("disconnect", terminar);
 			call.on("cancel", terminar);
 			call.on("reject", terminar);
-			call.on("error", (err: { message?: string }) => {
-				toast.error(`Llamada: ${err.message ?? "error de Twilio"}`);
+			call.on("error", (err: { code?: number; message?: string }) => {
+				console.error("[llamadas]", err.code, err.message);
+				toast.error(motivoLlamada(err));
 				terminar();
 			});
 		},
@@ -64,18 +78,22 @@ export function useLlamadas(accessToken: string | undefined) {
 		let cancelado = false;
 		(async () => {
 			try {
-				const [{ Device: TwilioDevice, Call: TwilioCall }, token] = await Promise.all([
+				const [{ Device: TwilioDevice, Call: TwilioCall }, voz] = await Promise.all([
 					import("@twilio/voice-sdk"),
 					tokenDeVoz(accessToken),
 				]);
 				if (cancelado) return;
-				const device = new TwilioDevice(token, {
+				if (voz.habilitadas === false) {
+					setNoDisponible(SIN_HABILITAR);
+					return;
+				}
+				const device = new TwilioDevice(voz.token, {
 					codecPreferences: [TwilioCall.Codec.Opus, TwilioCall.Codec.PCMU],
 					closeProtection: "Hay una llamada en curso. ¿Salir igual?",
 				});
 				device.on("tokenWillExpire", () => {
 					tokenDeVoz(accessToken)
-						.then((t) => device.updateToken(t))
+						.then((v) => device.updateToken(v.token))
 						.catch(() => {});
 				});
 				device.on("incoming", (call: Call) => {
@@ -117,7 +135,7 @@ export function useLlamadas(accessToken: string | undefined) {
 			try {
 				seguir(await device.connect({ params: { To: waId } }));
 			} catch (err) {
-				toast.error(`No se pudo llamar: ${(err as Error).message}`);
+				toast.error(motivoLlamada(err as { code?: number; message?: string }));
 				terminar();
 			}
 		},

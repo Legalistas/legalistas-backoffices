@@ -744,8 +744,12 @@ export default function WhatsappInbox() {
 									className="shrink-0 bg-green-600 text-white hover:bg-green-700"
 									aria-label="Llamar por WhatsApp"
 									title={llamadas.noDisponible ?? "Llamar por WhatsApp (solo voz)"}
-									disabled={!!llamadas.noDisponible || !!llamadas.actual}
-									onClick={() => llamadas.llamar(hilo.contact.waId, nombre(hilo.contact))}
+									disabled={!!llamadas.actual}
+									onClick={() =>
+										llamadas.noDisponible
+											? toast.info(llamadas.noDisponible)
+											: llamadas.llamar(hilo.contact.waId, nombre(hilo.contact))
+									}
 								>
 									<Phone className="h-4 w-4" />
 								</Button>
