@@ -46,6 +46,7 @@
 		"@tiptap/react": "^3.20.4",
 		"@tiptap/starter-kit": "^3.20.4",
 		"@tiptap/suggestion": "^3.20.4",
+		"@twilio/voice-sdk": "2.19.0",
 		"@types/jspdf": "^2.0.0",
 		"apexcharts": "^5.10.4",
 		"axios": "^1.13.6",

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ChevronDown, Loader2, MailWarning, MessageCircle, Plus, Search, Send, UserRound } from "lucide-react";
+import { ArrowLeft, ChevronDown, Loader2, MailWarning, MessageCircle, Phone, Plus, Search, Send, UserRound } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import { SELLERS_ENDPOINT, WHATSAPP_ENDPOINT } from "@/constant/api-endpoints";
 import { cn } from "@/lib/utils";
 import Adjunto, { type MediaAdjunto } from "./Adjunto";
 import LeadPanel from "./LeadPanel";
+import { BarraLlamada, useLlamadas } from "./LlamadaWhatsapp";
 import PlantillaForm from "./PlantillaForm";
 import { ESTADO, motivoTwilio } from "./twilio-errores";
 
@@ -202,6 +203,8 @@ export default function WhatsappInbox() {
 		});
 	};
 	const [enviando, setEnviando] = useState(false);
+	const [pidiendoPermiso, setPidiendoPermiso] = useState(false);
+	const llamadas = useLlamadas(token);
 	const finRef = useRef<HTMLDivElement>(null);
 
 	// /admin/whatsapp?contacto=ID&bandeja=pauta (link "Conversación" de Potenciales) abre esa conversación.
@@ -343,6 +346,20 @@ export default function WhatsappInbox() {
 			toast.error((err as Error).message);
 		} finally {
 			setEnviando(false);
+		}
+	};
+
+	const pedirPermiso = async () => {
+		if (abierta === null || pidiendoPermiso) return;
+		setPidiendoPermiso(true);
+		try {
+			const r = await api<{ data: Mensaje }>(`/conversations/${abierta}/permiso-llamada`, { method: "POST" });
+			setHilo((h) => (h ? { ...h, messages: [...h.messages, r.data] } : h));
+			toast.success("Se le pidió permiso para llamarlo. Cuando acepte, aparece en la conversación.");
+		} catch (err) {
+			toast.error((err as Error).message);
+		} finally {
+			setPidiendoPermiso(false);
 		}
 	};
 
@@ -712,6 +729,26 @@ export default function WhatsappInbox() {
 								>
 									<MailWarning className="h-4 w-4" />
 								</Button>
+								<Button
+									variant="outline"
+									size="sm"
+									className="shrink-0"
+									disabled={pidiendoPermiso}
+									title="Para llamarlo, el cliente primero tiene que aceptar. Si aceptó, se lo puede llamar por 7 días."
+									onClick={pedirPermiso}
+								>
+									Pedir permiso
+								</Button>
+								<Button
+									size="icon"
+									className="shrink-0 bg-green-600 text-white hover:bg-green-700"
+									aria-label="Llamar por WhatsApp"
+									title={llamadas.noDisponible ?? "Llamar por WhatsApp (solo voz)"}
+									disabled={!!llamadas.noDisponible || !!llamadas.actual}
+									onClick={() => llamadas.llamar(hilo.contact.waId, nombre(hilo.contact))}
+								>
+									<Phone className="h-4 w-4" />
+								</Button>
 								{(() => {
 									const fin = finVentana(hilo.contact.lastInboundAt);
 									return (
@@ -821,6 +858,7 @@ export default function WhatsappInbox() {
 				</div>
 			</div>
 			<LeadPanel leadId={leadAbierto} open={verLead && !!leadAbierto} onOpenChange={setVerLead} />
+			<BarraLlamada llamadas={llamadas} />
 		</div>
 	);
 }
