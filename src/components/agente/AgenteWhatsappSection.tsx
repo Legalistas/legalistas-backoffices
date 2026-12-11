@@ -1,6 +1,6 @@
 "use client";
 
-// Mi perfil → Asistente por WhatsApp (requerimientos agente v1.5, 2.1): cada
+// Configuración → Conexiones → Asistente por WhatsApp (requerimientos agente v1.5, 2.1): cada
 // persona del equipo vincula su número pidiendo un código y mandándolo desde
 // su teléfono al número del agente. El mensaje llega con su número, así que
 // queda confirmado que es suyo.

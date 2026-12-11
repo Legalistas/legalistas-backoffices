@@ -41,6 +41,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { enTemporada, useNavidad } from "@/components/celebrations/navidad";
 import { useConfirm } from "@/hooks/useConfirm";
 import { apiErrorMessage } from "@/lib/api-error";
+import AgenteWhatsappSection from "@/components/agente/AgenteWhatsappSection";
 import SisfeConexionCard from "@/components/sisfe/SisfeConexionCard";
 
 // Configuración = how you use the system. Personal and professional data
@@ -672,7 +673,7 @@ export default function ProfileContent() {
 						<div className="space-y-6">
 							<div>
 								<h2 className="text-lg font-semibold text-foreground">Conexiones</h2>
-								<p className="text-sm text-muted-foreground mt-1">Gestioná las cuentas vinculadas a tu perfil y la conexión con el SISFE</p>
+								<p className="text-sm text-muted-foreground mt-1">Gestioná las cuentas vinculadas a tu perfil, el asistente por WhatsApp y la conexión con el SISFE</p>
 							</div>
 
 							<div className="space-y-3">
@@ -714,6 +715,12 @@ export default function ProfileContent() {
 											Vincular
 										</Button>
 									)}
+								</div>
+
+								{/* Asistente por WhatsApp (agente IA): cada uno vincula su número */}
+								<div className="p-4 rounded-xl border border-border">
+									<p className="text-sm font-medium text-foreground mb-3">Asistente por WhatsApp</p>
+									<AgenteWhatsappSection />
 								</div>
 
 								{/* SISFE: la sesión del estudio en la autoconsulta judicial */}
