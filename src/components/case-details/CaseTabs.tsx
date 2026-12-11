@@ -1,5 +1,6 @@
 "use client";
 
+import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
@@ -58,6 +59,19 @@ const TABS = [
 
 type TabValue = (typeof TABS)[number]["value"];
 
+// Quién ve "Análisis": dirección y todo Legales, menos los abogados
+// representantes. Misma lista que CASE_ANALYZER_ALLOWED_ROLES del backend.
+const ROLES_ANALISIS_IA = new Set([
+	"administrator",
+	"director_general_ceo",
+	"director_area_it",
+	"directora_area_contable",
+	"directora_area_legal",
+	"coordinador_legal",
+	"abogado_interno",
+	"asistente_legal",
+]);
+
 // Links viejos: Info y Partes ahora son subtabs de Información.
 const LEGACY_TABS: Record<string, TabValue> = {
 	info: "informacion",
@@ -111,9 +125,15 @@ export const CaseTabs = ({
 }: CaseTabsProps) => {
 	const router = useRouter();
 	const searchParams = useSearchParams();
-	const [tab, setTab] = useState<TabValue>(
+	const { data: session } = useSession();
+	const rol = session?.user?.role?.toLowerCase?.() ?? "";
+	const veAnalisis = ROLES_ANALISIS_IA.has(rol);
+	const tabs = veAnalisis ? TABS : TABS.filter((t) => t.value !== "ia");
+	const [tabElegida, setTab] = useState<TabValue>(
 		() => normalizarTab(searchParams.get("tab")) ?? normalizarTab(activeTab) ?? "notes",
 	);
+
+	const tab: TabValue = tabElegida === "ia" && !veAnalisis ? "notes" : tabElegida;
 
 	const handleTabChange = (value: string) => {
 		const newTab = normalizarTab(value) ?? "notes";
@@ -140,7 +160,7 @@ export const CaseTabs = ({
 		<Tabs value={tab} onValueChange={handleTabChange} className="w-full">
 			{/* Narrow window (split screen / second monitor): tabs wrap to more rows, none hidden. */}
 			<TabsList className="w-full group-data-[orientation=horizontal]/tabs:h-auto flex-wrap bg-card text-card-foreground p-2">
-				{TABS.map((t) => (
+				{tabs.map((t) => (
 					<TabsTrigger key={t.value} value={t.value}>
 						{t.label}
 					</TabsTrigger>
@@ -239,9 +259,11 @@ export const CaseTabs = ({
 				<SisfeCasoView caseId={caseId} />
 			</TabsContent>
 
-			<TabsContent value="ia" className={tabContentClass}>
-				<CaseAnalysisView caseId={caseId} />
-			</TabsContent>
+			{veAnalisis && (
+				<TabsContent value="ia" className={tabContentClass}>
+					<CaseAnalysisView caseId={caseId} />
+				</TabsContent>
+			)}
 		</Tabs>
 	);
 };
