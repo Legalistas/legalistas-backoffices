@@ -1,6 +1,7 @@
 "use client";
 
 import { useSession } from "next-auth/react";
+import { tieneRolIaCasos } from "@/constant/roles-ia";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
@@ -59,18 +60,6 @@ const TABS = [
 
 type TabValue = (typeof TABS)[number]["value"];
 
-// Quién ve "Análisis": dirección y todo Legales, menos los abogados
-// representantes. Misma lista que CASE_ANALYZER_ALLOWED_ROLES del backend.
-const ROLES_ANALISIS_IA = new Set([
-	"administrator",
-	"director_general_ceo",
-	"director_area_it",
-	"directora_area_contable",
-	"directora_area_legal",
-	"coordinador_legal",
-	"abogado_interno",
-	"asistente_legal",
-]);
 
 // Links viejos: Info y Partes ahora son subtabs de Información.
 const LEGACY_TABS: Record<string, TabValue> = {
@@ -126,8 +115,7 @@ export const CaseTabs = ({
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const { data: session } = useSession();
-	const rol = session?.user?.role?.toLowerCase?.() ?? "";
-	const veAnalisis = ROLES_ANALISIS_IA.has(rol);
+	const veAnalisis = tieneRolIaCasos(session?.user?.role);
 	const tabs = veAnalisis ? TABS : TABS.filter((t) => t.value !== "ia");
 	const [tabElegida, setTab] = useState<TabValue>(
 		() => normalizarTab(searchParams.get("tab")) ?? normalizarTab(activeTab) ?? "notes",

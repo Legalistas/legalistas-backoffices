@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useSession } from "next-auth/react";
+import { tieneRolIaCasos } from "@/constant/roles-ia";
 import { AnalistaPanel } from "./AnalistaPanel";
 
-// Analista IA (LEXIA): solo Agustín (2) y Jonatan (562), ids de producción.
-// El backend aplica la misma lista en POST /lexia/analytics.
+// Analista IA (LEXIA): Agustín (2), Jonatan (562) y los roles de IA de casos
+// (todo Legales menos los representantes). El backend aplica lo mismo en
+// POST /lexia/analytics.
 const ANALISTA_USER_IDS = [2, 562];
 
 interface CasesHeaderProps {
@@ -18,7 +20,9 @@ export const CasesHeader = ({ title }: CasesHeaderProps) => {
 	const router = useRouter();
 	const [analistaOpen, setAnalistaOpen] = useState(false);
 	const { data: session } = useSession();
-	const puedeAnalista = ANALISTA_USER_IDS.includes(Number(session?.user?.id));
+	const puedeAnalista =
+		ANALISTA_USER_IDS.includes(Number(session?.user?.id)) ||
+		tieneRolIaCasos(session?.user?.role);
 
 	const handleNewCase = () => {
 		router.push("/admin/legal-cases/new");
