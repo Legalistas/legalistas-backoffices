@@ -63,13 +63,17 @@ interface Hilo {
 
 /**
  * Inbox tabs (backend inbox.service BANDEJAS). New consultations by where they
- * came from; the rest by the last thing the client got.
+ * came from; the rest by the last thing the client got. Contactos and
+ * Automatizaciones were merged into Contactos (11/12/2026).
  */
 const BANDEJAS = [
 	{ valor: "pauta", texto: "Pauta", ayuda: "Consultas nuevas que llegaron por un anuncio (pagas)" },
 	{ valor: "organicas", texto: "Orgánicas", ayuda: "Consultas nuevas sin anuncio" },
-	{ valor: "contactos", texto: "Contactos", ayuda: "Clientes, leads y números que ya estaban en la base" },
-	{ valor: "automatizaciones", texto: "Automatizaciones", ayuda: "Lo último que recibieron fue un envío automático del CRM" },
+	{
+		valor: "contactos",
+		texto: "Contactos",
+		ayuda: "Clientes, leads y números que ya estaban en la base, también los que recibieron un envío automático del CRM",
+	},
 	{
 		valor: "campanas",
 		texto: "Campañas y agendas",
@@ -78,7 +82,7 @@ const BANDEJAS = [
 ] as const;
 type Bandeja = (typeof BANDEJAS)[number]["valor"];
 /** Legales has no new consultations (pauta / orgánicas): only these tabs. */
-const BANDEJAS_LEGALES: readonly Bandeja[] = ["contactos", "automatizaciones", "campanas"];
+const BANDEJAS_LEGALES: readonly Bandeja[] = ["contactos", "campanas"];
 
 /**
  * Top-level split (11/12/2026): Ventas and Legales never mix. Backend
@@ -87,8 +91,8 @@ const BANDEJAS_LEGALES: readonly Bandeja[] = ["contactos", "automatizaciones", "
  * agendas and campaigns.
  */
 const AREAS = [
-	{ valor: "ventas", texto: "Ventas", ayuda: "Leads, consultas nuevas, automatizaciones y campañas" },
-	{ valor: "legales", texto: "Legales", ayuda: "Clientes con un caso activo, automatizaciones y campañas de Legales" },
+	{ valor: "ventas", texto: "Ventas", ayuda: "Leads, consultas nuevas, contactos y campañas" },
+	{ valor: "legales", texto: "Legales", ayuda: "Clientes con un caso activo y campañas de Legales" },
 ] as const;
 type Area = (typeof AREAS)[number]["valor"];
 /** These roles open the inbox on Legales; everyone else on Ventas. */
