@@ -13,7 +13,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { signOut } from "next-auth/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
 	Collapsible,
@@ -48,6 +48,17 @@ import { MENU_SECTIONS } from "@/constant/menu";
 import type { NavItem } from "@/types/navigation";
 
 const SECCIONES_CERRADAS_KEY = "sidebar:secciones-cerradas";
+// Desplegables de ítems con sub-ítems: { [nombre]: abierto }, recordados en este navegador.
+const DESPLEGABLES_KEY = "sidebar:desplegables";
+
+const leerDesplegables = (): Record<string, boolean> => {
+	try {
+		const guardados = JSON.parse(localStorage.getItem(DESPLEGABLES_KEY) ?? "{}");
+		return guardados && typeof guardados === "object" && !Array.isArray(guardados) ? guardados : {};
+	} catch {
+		return {};
+	}
+};
 
 export default function LayoutSidebar() {
 	const pathname = usePathname();
@@ -105,10 +116,16 @@ export default function LayoutSidebar() {
 			abierta ? cerradas.filter((l) => l !== label) : [...new Set([...cerradas, label])],
 		);
 
-	// Al entrar a una página, su sección se abre aunque estuviera cerrada
-	// (solo al cambiar de página: después se puede volver a cerrar).
+	// Al navegar a una página, su sección se abre aunque estuviera cerrada
+	// (después se puede volver a cerrar). Al cargar o recargar no: se respeta
+	// lo guardado.
+	const primeraCarga = useRef(true);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: solo al navegar.
 	useEffect(() => {
+		if (primeraCarga.current) {
+			primeraCarga.current = false;
+			return;
+		}
 		const actual = filteredSections.find((s) =>
 			s.items.some(
 				(i) => i.path === pathname || i.subItems?.some((sub) => sub.path === pathname),
@@ -308,6 +325,24 @@ function NavMenuItem({
 }) {
 	const Icon = nav.icon as React.ComponentType<{ className?: string }>;
 	const hasSubItems = !!nav.subItems;
+	const isSubActive = !!nav.subItems?.some((sub) => hasAccess(sub.roles) && isActive(sub.path));
+
+	// Abierto o cerrado según lo último que eligió el usuario; si nunca lo
+	// tocó, abierto cuando la página actual es uno de sus sub-ítems.
+	const [abierto, setAbierto] = useState(isSubActive);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: solo al montar.
+	useEffect(() => {
+		if (!hasSubItems) return;
+		const guardado = leerDesplegables()[nav.name];
+		if (typeof guardado === "boolean") setAbierto(guardado);
+	}, []);
+	const alternar = (valor: boolean) => {
+		setAbierto(valor);
+		localStorage.setItem(
+			DESPLEGABLES_KEY,
+			JSON.stringify({ ...leerDesplegables(), [nav.name]: valor }),
+		);
+	};
 
 	if (!hasSubItems) {
 		return (
@@ -332,10 +367,8 @@ function NavMenuItem({
 	);
 	if (visibleSubItems.length === 0) return null;
 
-	const isSubActive = visibleSubItems.some((sub) => isActive(sub.path));
-
 	return (
-		<Collapsible asChild defaultOpen={isSubActive} className="group/collapsible">
+		<Collapsible asChild open={abierto} onOpenChange={alternar} className="group/collapsible">
 			<SidebarMenuItem>
 				<CollapsibleTrigger asChild>
 					<SidebarMenuButton tooltip={nav.name} isActive={isSubActive} className="cursor-pointer">
