@@ -82,6 +82,7 @@ export const NOMBRE_HERRAMIENTA: Record<string, string> = {
 	agregar_checklist: "Agregó un checklist",
 	buscar_persona: "Buscó a una persona",
 	sumar_al_tablero: "Sumó a alguien a un tablero",
+	enviar_aviso: "Mandó un aviso",
 	completar_tarea: "Completó una tarea",
 	mover_tarea: "Movió una tarea",
 	reasignar_tarea: "Reasignó una tarea",

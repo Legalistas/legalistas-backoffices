@@ -5,6 +5,7 @@ import {
 	Landmark,
 	ListTodo,
 	type LucideIcon,
+	Megaphone,
 	Scale,
 	SquareKanban,
 	StickyNote,
@@ -90,6 +91,15 @@ export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
 		types: ["caja", "cierre_reclamo"],
 		text: "text-emerald-600 dark:text-emerald-400",
 		soft: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
+	},
+	{
+		key: "avisos",
+		label: "Avisos",
+		icon: Megaphone,
+		// Sent by a teammate through the WhatsApp assistant (enviar_aviso).
+		types: ["aviso"],
+		text: "text-fuchsia-600 dark:text-fuchsia-400",
+		soft: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-950/60 dark:text-fuchsia-300",
 	},
 	{
 		key: "otros",
