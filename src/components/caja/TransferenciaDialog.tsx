@@ -70,10 +70,10 @@ function RubroSelect({
 	rubros: CajaRubro[];
 }) {
 	return (
-		<div className="space-y-2">
-			<Label>{label}</Label>
+		<div className="min-w-0 space-y-2">
+			<Label className="leading-snug">{label}</Label>
 			<Select value={value} onValueChange={onChange}>
-				<SelectTrigger className="w-full">
+				<SelectTrigger className="w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate">
 					<SelectValue placeholder="Seleccionar rubro" />
 				</SelectTrigger>
 				<SelectContent>
@@ -117,7 +117,7 @@ function CajaSelect({
 }) {
 	return (
 		<Select value={value} onValueChange={onChange}>
-			<SelectTrigger className="w-full">
+			<SelectTrigger className="w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate">
 				<SelectValue placeholder={placeholder} />
 			</SelectTrigger>
 			<SelectContent>
@@ -304,12 +304,13 @@ export default function TransferenciaDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-md">
+			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>Transferencia entre cajas</DialogTitle>
 					<DialogDescription>
-						Saca el monto de una caja y lo suma en otra, en pesos o en dólares. No cuenta como
-						ingreso ni egreso en la Caja General.
+						{aOtra
+							? `Saca el monto de una caja y lo suma en la ${AMBITO_LABEL[otro]}, en pesos o en dólares.`
+							: "Saca el monto de una caja y lo suma en otra, en pesos o en dólares. No cuenta como ingreso ni egreso en la Caja General."}
 					</DialogDescription>
 				</DialogHeader>
 
@@ -328,8 +329,8 @@ export default function TransferenciaDialog({
 							</Button>
 						))}
 					</div>
-					<div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
-						<div className="space-y-2">
+					<div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
+						<div className="min-w-0 space-y-2">
 							<Label>Desde</Label>
 							<CajaSelect
 								value={origenId}
@@ -340,7 +341,7 @@ export default function TransferenciaDialog({
 							/>
 						</div>
 						<ArrowRight className="mb-2.5 h-4 w-4 text-muted-foreground" />
-						<div className="space-y-2">
+						<div className="min-w-0 space-y-2">
 							<Label>Hacia</Label>
 							<CajaSelect
 								value={destinoId}
@@ -373,7 +374,7 @@ export default function TransferenciaDialog({
 								Pase a la {AMBITO_LABEL[otro]}: cuenta como egreso en esta caja y como ingreso en
 								la otra, cada uno con su rubro. Anulando uno se anulan los dos.
 							</p>
-							<div className="grid grid-cols-2 gap-3">
+							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 								<RubroSelect
 									label="Rubro del egreso (acá)"
 									value={rubroId}
