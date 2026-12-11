@@ -1,14 +1,14 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import { type CSSProperties, useEffect, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { io } from "socket.io-client";
 import { useRolePermissions } from "@/hooks/useRolePermissions";
 import { cn } from "@/lib/utils";
 
 // Christmas decoration (04/12/2026): string of lights on top, light snow, a
-// little tree on success toasts and Krampus' sleigh crossing the screen every
-// 5 minutes (09/12/2026; Krampus replaced Santa on 10/12/2026). Shown from Dec 1 to Jan 6; each person can turn
+// little tree on success toasts and, every 5 minutes, Krampus and Santa meeting
+// in the middle of the screen (09/12/2026; Krampus vs. Santa since 11/12/2026). Shown from Dec 1 to Jan 6; each person can turn
 // it off in Configuración > Apariencia. Saved in this browser, per user, so it
 // needs no migration (another computer starts with it on).
 
@@ -52,7 +52,7 @@ const COPOS = Array.from({ length: 18 }, (_, i) => ({
 }));
 
 export function AdornoNavidad() {
-	// Krampus and the Grinch are for the internal team only; representatives (external
+	// Krampus, Santa and the Grinch are for the internal team only; representatives (external
 	// lawyers) just get the lights and the snow.
 	const { isLawyer: esRepresentante } = useRolePermissions();
 	return (
@@ -96,7 +96,7 @@ export function AdornoNavidad() {
 			</div>
 			{!esRepresentante && (
 				<>
-					<Krampus />
+					<Encuentro />
 					<Grinch />
 				</>
 			)}
@@ -238,17 +238,75 @@ function GrinchSvg({ enojado }: { enojado: boolean }) {
 	);
 }
 
-// Krampus (10/12/2026, replaces Santa): first pass shortly after entering, then
-// every 5 minutes (and on demand, when Jonatan sends it to everyone). The socket
-// event and the endpoint keep the "papa-noel" name so the backend needs no change.
+// Krampus vs. Papá Noel (11/12/2026): Krampus enters from the left and Santa
+// from the right; they meet in the middle, stop, throw coal and presents at each
+// other, and then both leave to the right (Santa turns around and Krampus chases
+// him). First pass shortly after entering, then every 5 minutes (and on demand,
+// when Jonatan sends it to everyone). The socket event and the endpoint keep the
+// "papa-noel" name so the backend needs no change. Timeline: --encuentro-dur in
+// globals.css (20 s); they are stopped between 30 % and 72 % of it.
 const PRIMERA_PASADA_MS = 20_000;
 const CADA_MS = 5 * 60_000;
+const DURACION_MS = 20_000;
+const FRENAN_MS = DURACION_MS * 0.3;
+const ARRANCAN_MS = DURACION_MS * 0.72;
+const TIRO_MS = 1100;
 
-/** Krampus' sleigh, pulled by goats, flying across the top of the screen from time to time. */
-function Krampus() {
+type Globos = { krampus: string; noel: string };
+const GLOBOS_ENTRADA: Globos = {
+	krampus: "¿Quién se portó mal este año? 😈",
+	noel: "¡Jo, jo, jo! ¡Feliz Navidad! 🎅",
+};
+// What each one says while they are stopped, by time since the start (ms).
+const GUION: [number, Partial<Globos>][] = [
+	[FRENAN_MS, { krampus: "¡Vos otra vez! 😠", noel: "¡Jo, jo, jo! Tomá un regalo 🎁" }],
+	[FRENAN_MS + 1800, { krampus: "¡Puaj, regalos! Tomá carbón 🪨", noel: "" }],
+	[FRENAN_MS + 3800, { noel: "¡Ay! ¡Más regalos para vos!", krampus: "" }],
+	[FRENAN_MS + 5800, { krampus: "¡Carbón para todos! 😈", noel: "¡Feliz Navidad igual! 🎄" }],
+	[ARRANCAN_MS, { krampus: "¡Volvé acá! 😈", noel: "¡Jo, jo, jo! ¡Me voy!" }],
+];
+// Volleys while they are stopped: who throws and when (ms since the start).
+const ANDANADAS: [number, "noel" | "krampus"][] = [
+	[FRENAN_MS + 600, "noel"],
+	[FRENAN_MS + 2200, "krampus"],
+	[FRENAN_MS + 3600, "noel"],
+	[FRENAN_MS + 4800, "krampus"],
+	[FRENAN_MS + 6000, "noel"],
+	[FRENAN_MS + 6600, "krampus"],
+];
+
+type Tiro = {
+	id: number;
+	tipo: "regalo" | "carbon";
+	x: number;
+	y: number;
+	dx: number;
+	dy: number;
+	alto: number;
+	giro: number;
+	demora: number;
+	color: string;
+	forma: number;
+};
+let idTiro = 0;
+
+/** Where the rider sits, in screen coordinates (Krampus faces right, Santa is mirrored). */
+function jinete(el: HTMLElement | null, espejado: boolean) {
+	if (!el) return null;
+	const r = el.getBoundingClientRect();
+	return { x: espejado ? r.right - r.width * 0.2 : r.left + r.width * 0.2, y: r.top + r.height * 0.3 };
+}
+
+/** Krampus' sleigh (goats) and Santa's sleigh (reindeer): they meet, fight and leave together. */
+function Encuentro() {
 	const { data: session } = useSession();
 	const token = session?.user?.accessToken;
 	const [pasada, setPasada] = useState(0);
+	const [globos, setGlobos] = useState<Globos>(GLOBOS_ENTRADA);
+	const [tiros, setTiros] = useState<Tiro[]>([]);
+	const [caidas, setCaidas] = useState<Tiro[]>([]);
+	const krampusRef = useRef<HTMLDivElement>(null);
+	const noelRef = useRef<HTMLDivElement>(null);
 	// Also when someone sends it to everyone (Configuración → Apariencia).
 	useEffect(() => {
 		if (!token) return;
@@ -273,40 +331,148 @@ function Krampus() {
 			clearInterval(intervalo);
 		};
 	}, []);
-	const [carbones, setCarbones] = useState<CarbonCayendo[]>([]);
-	const tirarCarbon = (e: React.MouseEvent) => {
-		const nuevos = Array.from({ length: 6 }, (_, i) => ({
-			id: ++idCarbon,
+
+	// The script of each pass: bubbles and volleys on a timer.
+	useEffect(() => {
+		if (!pasada) return;
+		setGlobos(GLOBOS_ENTRADA);
+		setTiros([]);
+		const timers = [
+			...GUION.map(([ms, g]) => setTimeout(() => setGlobos((prev) => ({ ...prev, ...g })), ms)),
+			...ANDANADAS.map(([ms, quien]) =>
+				setTimeout(() => {
+					const desdeNoel = quien === "noel";
+					const desde = desdeNoel ? jinete(noelRef.current, true) : jinete(krampusRef.current, false);
+					const hacia = desdeNoel ? jinete(krampusRef.current, false) : jinete(noelRef.current, true);
+					if (!desde || !hacia) return;
+					const nuevos: Tiro[] = Array.from({ length: 3 }, (_, i) => ({
+						id: ++idTiro,
+						tipo: desdeNoel ? "regalo" : "carbon",
+						x: desde.x,
+						y: desde.y,
+						dx: hacia.x - desde.x + (Math.random() - 0.5) * 40,
+						dy: hacia.y - desde.y + (Math.random() - 0.5) * 20,
+						alto: 70 + Math.random() * 60,
+						giro: (desdeNoel ? 1 : -1) * (300 + Math.random() * 400),
+						demora: i * 0.15,
+						color: COLORES_REGALO[(idTiro + i) % COLORES_REGALO.length],
+						forma: i % FORMAS_CARBON.length,
+					}));
+					setTiros((t) => [...t, ...nuevos]);
+				}, ms),
+			),
+			setTimeout(() => setPasada(0), DURACION_MS + 500),
+		];
+		return () => timers.forEach(clearTimeout);
+	}, [pasada]);
+
+	// Tapping one of them: Krampus drops coal, Santa drops presents.
+	const soltar = (tipo: Tiro["tipo"]) => (e: React.MouseEvent) => {
+		const nuevos: Tiro[] = Array.from({ length: 6 }, (_, i) => ({
+			id: ++idTiro,
+			tipo,
 			x: e.clientX + (Math.random() - 0.5) * 60,
 			y: e.clientY,
 			dx: (Math.random() - 0.5) * 220,
+			dy: 0,
+			alto: 0,
 			giro: (Math.random() - 0.5) * 720,
 			demora: i * 0.08,
+			color: COLORES_REGALO[i % COLORES_REGALO.length],
 			forma: i % FORMAS_CARBON.length,
 		}));
-		setCarbones((c) => [...c, ...nuevos]);
+		setCaidas((c) => [...c, ...nuevos]);
 	};
-	const quitar = (id: number) => setCarbones((c) => c.filter((g) => g.id !== id));
-	if (!pasada) return null;
+	const quitarTiro = (id: number) => setTiros((t) => t.filter((g) => g.id !== id));
+	const quitarCaida = (id: number) => setCaidas((c) => c.filter((g) => g.id !== id));
+	const objeto = (g: Tiro) => (g.tipo === "regalo" ? <Regalo color={g.color} /> : <Carbon forma={g.forma} />);
+
+	const globo =
+		"absolute -top-9 w-max max-w-[240px] rounded-xl border bg-white px-3 py-1.5 text-xs font-bold shadow-md transition-opacity dark:bg-zinc-900";
 	return (
 		<>
-			{/* The key restarts the animation on every pass; it ends off screen. */}
-			<div key={pasada} className="navidad-trineo pointer-events-none fixed left-0 top-[12vh] z-[56] w-[280px]">
-				<div className="navidad-trineo-globo absolute -top-9 right-6 w-max rounded-xl border border-red-800/30 bg-white px-3 py-1.5 text-xs font-bold text-red-700 shadow-md after:absolute after:-bottom-1.5 after:right-8 after:h-3 after:w-3 after:rotate-45 after:border-b after:border-r after:border-red-800/30 after:bg-white dark:bg-zinc-900 dark:text-red-300 dark:after:bg-zinc-900">
-					¿Quién se portó mal este año? 😈
+			{!!pasada && (
+				// The key restarts the animations on every pass; they end off screen.
+				<div key={pasada} className="navidad-encuentro pointer-events-none fixed inset-x-0 top-[12vh] z-[56]">
+					<div ref={krampusRef} className="navidad-encuentro-krampus absolute left-0 top-0">
+						<div
+							className={cn(
+								globo,
+								"navidad-trineo-globo left-4 border-red-800/30 text-red-700 dark:text-red-300",
+								!globos.krampus && "opacity-0",
+							)}
+						>
+							{globos.krampus}
+						</div>
+						<button
+							type="button"
+							title="Tocá a Krampus… si te animás"
+							aria-label="Krampus: tocá para recibir carbón"
+							onClick={soltar("carbon")}
+							className="navidad-trineo-vuelo pointer-events-auto block w-full cursor-pointer border-0 bg-transparent p-0"
+						>
+							<KrampusSvg />
+						</button>
+					</div>
+					<div ref={noelRef} className="navidad-encuentro-noel absolute left-0 top-0">
+						<div
+							className={cn(
+								globo,
+								"navidad-trineo-globo right-4 border-emerald-800/30 text-emerald-700 dark:text-emerald-300",
+								!globos.noel && "opacity-0",
+							)}
+						>
+							{globos.noel}
+						</div>
+						<button
+							type="button"
+							title="Tocá a Papá Noel"
+							aria-label="Papá Noel: tocá para recibir regalos"
+							onClick={soltar("regalo")}
+							className="navidad-trineo-vuelo pointer-events-auto block w-full cursor-pointer border-0 bg-transparent p-0"
+						>
+							<div className="navidad-encuentro-giro">
+								<PapaNoelSvg />
+							</div>
+						</button>
+					</div>
 				</div>
-				<button
-					type="button"
-					title="Tocá a Krampus… si te animás"
-					aria-label="Krampus: tocá para recibir carbón"
-					onClick={tirarCarbon}
-					className="navidad-trineo-vuelo pointer-events-auto block w-full cursor-pointer border-0 bg-transparent p-0"
-				>
-					<KrampusSvg />
-				</button>
-			</div>
+			)}
 			<div aria-hidden className="pointer-events-none fixed inset-0 z-[57] overflow-hidden">
-				{carbones.map((g) => (
+				{/* Thrown at each other: an arc (x linear, y up and down). */}
+				{tiros.map((g) => (
+					<div
+						key={g.id}
+						className="navidad-tiro-x absolute"
+						style={
+							{
+								left: g.x - 13,
+								top: g.y - 13,
+								"--dx": `${g.dx}px`,
+								animationDuration: `${TIRO_MS}ms`,
+								animationDelay: `${g.demora}s`,
+							} as CSSProperties
+						}
+						onAnimationEnd={(e) => e.target === e.currentTarget && quitarTiro(g.id)}
+					>
+						<div
+							className="navidad-tiro-y"
+							style={
+								{
+									"--dy": `${g.dy}px`,
+									"--alto": `${-g.alto}px`,
+									"--giro": `${g.giro}deg`,
+									animationDuration: `${TIRO_MS}ms`,
+									animationDelay: `${g.demora}s`,
+								} as CSSProperties
+							}
+						>
+							{objeto(g)}
+						</div>
+					</div>
+				))}
+				{/* Dropped when tapping one of them. */}
+				{caidas.map((g) => (
 					<div
 						key={g.id}
 						className="navidad-regalo absolute"
@@ -319,9 +485,9 @@ function Krampus() {
 								animationDelay: `${g.demora}s`,
 							} as CSSProperties
 						}
-						onAnimationEnd={() => quitar(g.id)}
+						onAnimationEnd={() => quitarCaida(g.id)}
 					>
-						<Carbon forma={g.forma} />
+						{objeto(g)}
 					</div>
 				))}
 			</div>
@@ -329,8 +495,8 @@ function Krampus() {
 	);
 }
 
-type CarbonCayendo = { id: number; x: number; y: number; dx: number; giro: number; demora: number; forma: number };
-let idCarbon = 0;
+const COLORES_REGALO = ["#dc2626", "#16a34a", "#2563eb", "#9333ea", "#f59e0b"];
+
 const FORMAS_CARBON = [
 	"M4 9 L10 3 L18 4 L22 11 L19 19 L10 21 L3 16 Z",
 	"M3 12 L7 4 L15 2 L21 7 L20 16 L13 21 L5 19 Z",
@@ -344,6 +510,95 @@ function Carbon({ forma }: { forma: number }) {
 			<path d={FORMAS_CARBON[forma]} fill="#1c1917" stroke="#44403c" strokeWidth="0.8" strokeLinejoin="round" />
 			<path d="M8 7 L12 5.5 L14 8" stroke="#78716c" strokeWidth="1.1" fill="none" strokeLinecap="round" />
 			<circle cx="15" cy="14" r="1.1" fill="#f97316" opacity=".7" />
+		</svg>
+	);
+}
+
+function Regalo({ color }: { color: string }) {
+	return (
+		<svg width="28" height="28" viewBox="0 0 28 28">
+			<rect x="3" y="11" width="22" height="15" rx="2" fill={color} />
+			<rect x="1" y="7" width="26" height="6" rx="1.5" fill={color} stroke="#00000022" />
+			<rect x="12" y="7" width="4" height="19" fill="#fde047" />
+			<path d="M14 7c-3-5-8-5-8-2s5 2 8 2zm0 0c3-5 8-5 8-2s-5 2-8 2z" fill="#fde047" stroke="#ca8a04" strokeWidth="0.8" />
+		</svg>
+	);
+}
+
+function Reno({ x, nariz }: { x: number; nariz?: boolean }) {
+	return (
+		<g transform={`translate(${x} 0)`}>
+			{/* legs (galloping) */}
+			<g className="navidad-patas-a" stroke="#6b3e1f" strokeWidth="2.4" strokeLinecap="round">
+				<line x1="6" y1="52" x2="1" y2="63" />
+				<line x1="25" y1="52" x2="31" y2="62" />
+			</g>
+			<g className="navidad-patas-b" stroke="#5a3218" strokeWidth="2.4" strokeLinecap="round">
+				<line x1="9" y1="52" x2="13" y2="63" />
+				<line x1="22" y1="52" x2="18" y2="63" />
+			</g>
+			{/* body, tail, neck and head */}
+			<ellipse cx="16" cy="47" rx="15" ry="7.5" fill="#8b5a2b" />
+			<ellipse cx="1.5" cy="44" rx="3" ry="2.2" fill="#f5f5f4" />
+			<path d="M26 44 Q31 35 33 31 L38 33 Q34 40 31 47 Z" fill="#8b5a2b" />
+			<ellipse cx="38" cy="30" rx="6.5" ry="4.6" fill="#8b5a2b" />
+			<ellipse cx="42.5" cy="31.5" rx="3.2" ry="2.6" fill="#a0693a" />
+			<circle cx="38.5" cy="28.4" r="1" fill="#1c1917" />
+			<circle cx="45.5" cy="31.4" r={nariz ? 2.3 : 1.4} fill={nariz ? "#ef4444" : "#3f2a1a"} className={nariz ? "navidad-nariz" : undefined} />
+			{/* antlers */}
+			<g stroke="#a16207" strokeWidth="1.6" strokeLinecap="round" fill="none">
+				<path d="M35 26 L31 17 M32.5 20 L28 18.5 M31.5 18.5 L32.5 14" />
+				<path d="M38 25.5 L39 16 M38.6 19.5 L42.5 16.5 M39 17 L37 13.5" />
+			</g>
+			<path d="M33.5 25.5 L30 23 L34.5 23.5 Z" fill="#6b3e1f" />
+			{/* collar with bell */}
+			<path d="M28.5 39 Q31 42 34 39" stroke="#b91c1c" strokeWidth="2.2" fill="none" />
+			<circle cx="31.3" cy="41.6" r="1.5" fill="#facc15" />
+		</g>
+	);
+}
+
+function PapaNoelSvg() {
+	return (
+		<svg viewBox="0 0 280 90" className="w-full overflow-visible drop-shadow-[0_3px_4px_rgba(0,0,0,0.25)]">
+			{/* magic trail */}
+			<g className="navidad-estela" fill="#fde047">
+				<circle cx="-6" cy="70" r="2" />
+				<circle cx="-20" cy="63" r="1.5" opacity=".8" />
+				<circle cx="-34" cy="72" r="1.2" opacity=".6" />
+				<circle cx="-48" cy="66" r="1" opacity=".4" />
+				<path d="M-14 76 l1.2 2.6 2.6 1.2 -2.6 1.2 -1.2 2.6 -1.2 -2.6 -2.6 -1.2 2.6 -1.2z" />
+				<path d="M-40 58 l.9 2 2 .9 -2 .9 -.9 2 -.9 -2 -2 -.9 2 -.9z" opacity=".7" />
+			</g>
+			{/* reins */}
+			<path d="M84 56 Q130 46 150 50 Q175 44 198 49" stroke="#7c2d12" strokeWidth="1.3" fill="none" />
+			<path d="M84 60 Q120 58 150 55" stroke="#7c2d12" strokeWidth="1.1" fill="none" />
+			<Reno x={146} />
+			<Reno x={196} nariz />
+			{/* sack */}
+			<path d="M8 52 Q4 30 20 26 Q30 22 36 32 Q40 44 34 54 Z" fill="#92400e" />
+			<path d="M18 27 Q22 22 27 25" stroke="#78350f" strokeWidth="2" fill="none" />
+			<rect x="23" y="20" width="9" height="9" rx="1.5" fill="#16a34a" transform="rotate(-12 27 24)" />
+			<rect x="26.6" y="19.6" width="1.8" height="9" fill="#facc15" transform="rotate(-12 27 24)" />
+			{/* Santa */}
+			<path d="M40 52 Q40 32 52 30 Q66 30 68 50 Z" fill="#dc2626" />
+			<rect x="40" y="44" width="28" height="4" fill="#1c1917" />
+			<rect x="51.5" y="44" width="5" height="4" rx=".8" fill="#facc15" />
+			<path d="M64 38 Q76 40 82 50" stroke="#dc2626" strokeWidth="6" strokeLinecap="round" fill="none" />
+			<circle cx="83" cy="52" r="3.4" fill="#1c1917" />
+			<circle cx="56" cy="22" r="8" fill="#fcd9b6" />
+			<path d="M47.5 22 Q48 36 56 37 Q64 36 64.5 22 Q60 27 56 26.5 Q52 27 47.5 22 Z" fill="#fafaf9" />
+			<path d="M51.5 25.5 Q56 23.5 60.5 25.5" stroke="#e7e5e4" strokeWidth="2.6" strokeLinecap="round" fill="none" />
+			<circle cx="58.6" cy="20" r="1" fill="#1c1917" />
+			<circle cx="61.5" cy="22.8" r="1.6" fill="#f9a8a8" />
+			<path d="M47 17 Q52 3 66 8 Q62 11 61 15 Z" fill="#dc2626" />
+			<rect x="46" y="14.5" width="19" height="4.4" rx="2.2" fill="#fafaf9" />
+			<circle cx="67" cy="8.5" r="3" fill="#fafaf9" />
+			{/* sleigh */}
+			<path d="M2 50 H74 Q86 50 88 38 Q92 36 92 42 Q90 64 70 64 H16 Q2 64 2 50 Z" fill="#b91c1c" />
+			<path d="M8 55 H72" stroke="#facc15" strokeWidth="1.6" strokeDasharray="3 3" />
+			<path d="M10 64 L8 72 M66 64 L68 72" stroke="#a16207" strokeWidth="2.4" />
+			<path d="M-2 72 H80 Q96 72 98 62" stroke="#ca8a04" strokeWidth="3" strokeLinecap="round" fill="none" />
 		</svg>
 	);
 }

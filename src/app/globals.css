@@ -508,6 +508,97 @@
 	animation: navidad-chispa 0.7s ease-out 0.25s both;
 }
 
+/* Krampus vs. Papá Noel (navidad.tsx → Encuentro): 20 s. They come in from
+   each side, stop face to face in the middle (30 %–72 %) and both leave to the
+   right: Santa turns around and Krampus chases him. */
+.navidad-encuentro {
+	--w: min(280px, 40vw);
+	--gap: 12px;
+}
+.navidad-encuentro-krampus,
+.navidad-encuentro-noel {
+	width: var(--w);
+}
+@keyframes navidad-encuentro-krampus {
+	0% {
+		transform: translate3d(calc(-1 * var(--w) - 60px), 0, 0);
+	}
+	30%,
+	72% {
+		transform: translate3d(calc(50vw - var(--w) - var(--gap)), 0, 0);
+	}
+	100% {
+		transform: translate3d(calc(100vw + 60px), 0, 0);
+	}
+}
+.navidad-encuentro-krampus {
+	animation: navidad-encuentro-krampus 20s forwards;
+	animation-timing-function: cubic-bezier(0.25, 0.6, 0.4, 1);
+}
+@keyframes navidad-encuentro-noel {
+	0% {
+		transform: translate3d(calc(100vw + 60px), 0, 0);
+	}
+	30%,
+	72% {
+		transform: translate3d(calc(50vw + var(--gap)), 0, 0);
+	}
+	100% {
+		transform: translate3d(calc(100vw + var(--w) + 120px), 0, 0);
+	}
+}
+.navidad-encuentro-noel {
+	animation: navidad-encuentro-noel 20s forwards;
+	animation-timing-function: cubic-bezier(0.25, 0.6, 0.4, 1);
+}
+/* Santa comes facing left (mirrored) and turns around to leave to the right. */
+@keyframes navidad-encuentro-giro {
+	0%,
+	71% {
+		transform: scaleX(-1);
+	}
+	74%,
+	100% {
+		transform: scaleX(1);
+	}
+}
+.navidad-encuentro-giro {
+	animation: navidad-encuentro-giro 20s forwards;
+}
+/* Presents and coal thrown at each other: x moves evenly, y goes up and down. */
+@keyframes navidad-tiro-x {
+	from {
+		transform: translate3d(0, 0, 0);
+	}
+	to {
+		transform: translate3d(var(--dx), 0, 0);
+	}
+}
+.navidad-tiro-x {
+	animation: navidad-tiro-x 1.1s linear both;
+}
+@keyframes navidad-tiro-y {
+	0% {
+		transform: translate3d(0, 0, 0) rotate(0deg);
+		animation-timing-function: ease-out;
+		opacity: 1;
+	}
+	50% {
+		transform: translate3d(0, var(--alto), 0) rotate(calc(var(--giro) / 2));
+		animation-timing-function: ease-in;
+	}
+	90% {
+		opacity: 1;
+	}
+	100% {
+		transform: translate3d(0, var(--dy), 0) rotate(var(--giro));
+		opacity: 0;
+	}
+}
+.navidad-tiro-y {
+	animation: navidad-tiro-y 1.1s both;
+}
+
 /* Krampus' sleigh: crosses from left to right in 16 s, bobbing gently. */
 @keyframes navidad-cruzar {
 	from {
@@ -653,6 +744,8 @@
 	.navidad-copo,
 	.navidad-chispa,
 	.navidad-trineo,
+	.navidad-encuentro,
+	.navidad-tiro-x,
 	.navidad-regalo,
 	.navidad-grinch {
 		display: none;
