@@ -7,7 +7,14 @@ import { useEffect } from "react";
 import { Toaster } from "sonner";
 import AnniversaryGreeting from "@/components/celebrations/AnniversaryGreeting";
 import BirthdayGreeting from "@/components/celebrations/BirthdayGreeting";
-import { AdornoNavidad, ExitoNavidad, useNavidad } from "@/components/celebrations/navidad";
+import { AnioNuevo, ExitoAnioNuevo } from "@/components/celebrations/anio-nuevo";
+import {
+	AdornoNavidad,
+	ExitoNavidad,
+	useAnioNuevo,
+	useEncuentro,
+	useNavidad,
+} from "@/components/celebrations/navidad";
 import Header from "@/components/layout/Header";
 import LayoutSidebar from "@/components/layout/Sidebar";
 import { NotificationProvider } from "@/components/notification-provider";
@@ -43,6 +50,8 @@ export default function AdminLayout({
 	const { data: session, status } = useSession();
 	const router = useRouter();
 	const navidad = useNavidad();
+	const encuentro = useEncuentro();
+	const anioNuevo = useAnioNuevo();
 
 	useSessionTracker();
 	useSignOutOnRevokedSession();
@@ -72,12 +81,20 @@ export default function AdminLayout({
 					<AdminContent>{children}</AdminContent>
 				</SidebarInset>
 			</SidebarProvider>
-			{navidad.visible && <AdornoNavidad />}
+			{navidad.visible && <AdornoNavidad encuentro={encuentro.encendido} />}
+			{/* Mounted whenever it is on, so "Ver ahora" and "para todos" work any day; on its own only in season. */}
+			{anioNuevo.encendido && <AnioNuevo automatico={anioNuevo.visible} />}
 			{/* Top toasts (mentions, priority notices) start below the h-14 header so they don't cover the bell. */}
 			<Toaster
 				offset={{ top: 68 }}
 				mobileOffset={{ top: 64 }}
-				icons={navidad.visible ? { success: <ExitoNavidad /> } : undefined}
+				icons={
+					navidad.visible
+						? { success: <ExitoNavidad /> }
+						: anioNuevo.visible
+							? { success: <ExitoAnioNuevo /> }
+							: undefined
+				}
 			/>
 		</NotificationProvider>
 	);

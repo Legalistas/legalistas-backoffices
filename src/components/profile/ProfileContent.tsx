@@ -13,9 +13,11 @@ import {
 	LogOut,
 	Mail,
 	Palette,
+	PartyPopper,
 	Shield,
 	Smartphone,
 	Snowflake,
+	Swords,
 	Tablet,
 } from "lucide-react";
 import Link from "next/link";
@@ -33,12 +35,13 @@ import {
 	API_BASE_URL,
 	CLOSE_OTHER_SESSIONS_ENDPOINT,
 	MY_NOTIFICATION_PREFS_ENDPOINT,
+	FUEGOS_ENDPOINT,
 	GRINCH_ENDPOINT,
 	PAPA_NOEL_ENDPOINT,
 	USER_PROFILE_ENDPOINT,
 } from "@/constant/api-endpoints";
 import { Skeleton } from "@/components/ui/skeleton";
-import { enTemporada, useNavidad } from "@/components/celebrations/navidad";
+import { useAnioNuevo, useEncuentro, useNavidad, verAhora } from "@/components/celebrations/navidad";
 import { useConfirm } from "@/hooks/useConfirm";
 import { apiErrorMessage } from "@/lib/api-error";
 import AgenteWhatsappSection from "@/components/agente/AgenteWhatsappSection";
@@ -81,6 +84,8 @@ export default function ProfileContent() {
 	const activeTab: TabId = TABS.some((t) => t.id === tabParam) ? (tabParam as TabId) : "security";
 	const setActiveTab = (id: TabId) => router.replace(`${pathname}?tab=${id}`, { scroll: false });
 	const navidad = useNavidad();
+	const encuentro = useEncuentro();
+	const anioNuevo = useAnioNuevo();
 	const [enviandoPapaNoel, setEnviandoPapaNoel] = useState<string | null>(null);
 	const [isLoading, setIsLoading] = useState(false);
 
@@ -588,83 +593,140 @@ export default function ProfileContent() {
 								<p className="text-sm text-muted-foreground mt-1">Cómo se ve el sistema para vos.</p>
 							</div>
 
-							<label
-								htmlFor="adorno-navidad"
-								className="flex items-center justify-between gap-4 p-3 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer"
-							>
-								<div className="flex items-center gap-3">
-									<div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
-										<Snowflake className="h-4 w-4 text-muted-foreground" />
-									</div>
-									<div>
-										<p className="text-sm font-medium text-foreground">Decoración navideña</p>
+							{navidad.bloqueado ? (
+								<div className="bg-muted/50 rounded-lg p-4">
+									<p className="text-xs text-muted-foreground">
+										Las decoraciones de las fiestas están desactivadas para tu usuario.
+									</p>
+								</div>
+							) : (
+								<>
+									{[
+										{
+											id: "adorno-navidad",
+											icon: Snowflake,
+											titulo: "Decoración navideña",
+											desc: "Luces arriba, un poco de nieve, un arbolito cuando algo sale bien y el Grinch. Del 1 de diciembre al 6 de enero.",
+											pref: navidad,
+										},
+										{
+											id: "adorno-encuentro",
+											icon: Swords,
+											titulo: "Krampus vs. Papá Noel",
+											desc: "Cada tanto se encuentran en el medio de la pantalla y se tiran regalos y carbón. Va con la decoración navideña.",
+											pref: encuentro,
+											ver: "encuentro" as const,
+											puedeVer: navidad.visible && encuentro.encendido,
+											motivo: "Prendé la decoración navideña y este switch para verlo",
+										},
+										{
+											id: "adorno-anio-nuevo",
+											icon: PartyPopper,
+											titulo: "Año nuevo",
+											desc: "Fuegos artificiales y el cartel de feliz año nuevo. Del 31 de diciembre al 13 de enero.",
+											pref: anioNuevo,
+											ver: "fuegos" as const,
+											puedeVer: anioNuevo.encendido,
+											motivo: "Prendé este switch para verlo",
+										},
+									].map((o) => (
+										<div
+											key={o.id}
+											className="flex items-center justify-between gap-4 p-3 rounded-lg hover:bg-muted/50 transition-colors"
+										>
+											<label htmlFor={o.id} className="flex flex-1 items-center gap-3 cursor-pointer">
+												<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted">
+													<o.icon className="h-4 w-4 text-muted-foreground" />
+												</div>
+												<div>
+													<p className="text-sm font-medium text-foreground">{o.titulo}</p>
+													<p className="text-xs text-muted-foreground">{o.desc}</p>
+												</div>
+											</label>
+											<div className="flex shrink-0 items-center gap-3">
+												{o.ver && (
+													<Button
+														variant="outline"
+														size="sm"
+														disabled={!o.puedeVer}
+														title={o.puedeVer ? "Lo muestra ahora solo en tu pantalla" : o.motivo}
+														onClick={() => o.ver && verAhora(o.ver)}
+													>
+														Ver ahora
+													</Button>
+												)}
+												<Switch id={o.id} checked={o.pref.encendido} onCheckedChange={o.pref.setEncendido} />
+											</div>
+										</div>
+									))}
+
+									{/* Solo Jonatan (562): el encuentro, el Grinch o los fuegos a mano para todos los que los tienen prendidos. */}
+									{Number(session?.user?.id) === 562 &&
+										[
+											{
+												clave: "papa-noel",
+												titulo: "Krampus vs. Papá Noel para todos",
+												desc: "Se encuentran ahora en la pantalla de todos los conectados que lo tienen prendido",
+												url: PAPA_NOEL_ENDPOINT,
+												emoji: "👹",
+												aviso: "Krampus y Papá Noel en camino",
+											},
+											{
+												clave: "grinch",
+												titulo: "Grinch para todos",
+												desc: "Lo hace asomar ahora desde abajo en la pantalla de todos los conectados con la decoración prendida",
+												url: GRINCH_ENDPOINT,
+												emoji: "😈",
+												aviso: "El Grinch está asomando",
+											},
+											{
+												clave: "fuegos",
+												titulo: "Fuegos artificiales para todos",
+												desc: "Los tira ahora en la pantalla de todos los conectados que tienen Año nuevo prendido",
+												url: FUEGOS_ENDPOINT,
+												emoji: "🎆",
+												aviso: "Fuegos artificiales en camino",
+											},
+										].map((d) => (
+											<div key={d.clave} className="flex items-center justify-between gap-4 p-3 rounded-lg border border-dashed border-border">
+												<div>
+													<p className="text-sm font-medium text-foreground">{d.titulo}</p>
+													<p className="text-xs text-muted-foreground">{d.desc}</p>
+												</div>
+												<Button
+													variant="outline"
+													size="sm"
+													disabled={enviandoPapaNoel === d.clave}
+													onClick={async () => {
+														setEnviandoPapaNoel(d.clave);
+														try {
+															const res = await fetch(d.url, {
+																method: "POST",
+																headers: { Authorization: `Bearer ${session?.user?.accessToken}` },
+															});
+															if (!res.ok) throw new Error(await apiErrorMessage(res, "No se pudo enviar"));
+															const { conectados } = await res.json();
+															toast.success(`${d.aviso}: ${conectados} pantalla${conectados === 1 ? "" : "s"} conectada${conectados === 1 ? "" : "s"}`);
+														} catch (err) {
+															toast.error(err instanceof Error ? err.message : "No se pudo enviar");
+														} finally {
+															setEnviandoPapaNoel(null);
+														}
+													}}
+												>
+													{enviandoPapaNoel === d.clave ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : d.emoji} Enviar
+												</Button>
+											</div>
+										))}
+
+									<div className="bg-muted/50 rounded-lg p-4">
 										<p className="text-xs text-muted-foreground">
-											Luces arriba, un poco de nieve y un arbolito cuando algo sale bien
+											Cada opción queda guardada en esta computadora. Año nuevo se puede probar con "Ver ahora"
+											antes del 31 de diciembre.
 										</p>
 									</div>
-								</div>
-								<Switch id="adorno-navidad" checked={navidad.encendido} onCheckedChange={navidad.setEncendido} />
-							</label>
-
-							{/* Solo Jonatan (562): Krampus y Papá Noel o el Grinch a mano para todos los que tienen el adorno prendido. */}
-							{Number(session?.user?.id) === 562 &&
-								[
-									{
-										clave: "papa-noel",
-										titulo: "Krampus vs. Papá Noel para todos",
-										desc: "Se encuentran ahora en la pantalla de todos los conectados con la decoración prendida",
-										url: PAPA_NOEL_ENDPOINT,
-										emoji: "👹",
-										aviso: "Krampus y Papá Noel en camino",
-									},
-									{
-										clave: "grinch",
-										titulo: "Grinch para todos",
-										desc: "Lo hace asomar ahora desde abajo en la pantalla de todos los conectados con la decoración prendida",
-										url: GRINCH_ENDPOINT,
-										emoji: "😈",
-										aviso: "El Grinch está asomando",
-									},
-								].map((d) => (
-									<div key={d.clave} className="flex items-center justify-between gap-4 p-3 rounded-lg border border-dashed border-border">
-										<div>
-											<p className="text-sm font-medium text-foreground">{d.titulo}</p>
-											<p className="text-xs text-muted-foreground">{d.desc}</p>
-										</div>
-										<Button
-											variant="outline"
-											size="sm"
-											disabled={enviandoPapaNoel === d.clave}
-											onClick={async () => {
-												setEnviandoPapaNoel(d.clave);
-												try {
-													const res = await fetch(d.url, {
-														method: "POST",
-														headers: { Authorization: `Bearer ${session?.user?.accessToken}` },
-													});
-													if (!res.ok) throw new Error(await apiErrorMessage(res, "No se pudo enviar"));
-													const { conectados } = await res.json();
-													toast.success(`${d.aviso}: ${conectados} pantalla${conectados === 1 ? "" : "s"} conectada${conectados === 1 ? "" : "s"}`);
-												} catch (err) {
-													toast.error(err instanceof Error ? err.message : "No se pudo enviar");
-												} finally {
-													setEnviandoPapaNoel(null);
-												}
-											}}
-										>
-											{enviandoPapaNoel === d.clave ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : d.emoji} Enviar
-										</Button>
-									</div>
-								))}
-
-							<div className="bg-muted/50 rounded-lg p-4">
-								<p className="text-xs text-muted-foreground">
-									{enTemporada()
-										? "Se ve hasta el 6 de enero."
-										: "Se ve del 1 de diciembre al 6 de enero."}{" "}
-									Queda guardado en esta computadora.
-								</p>
-							</div>
+								</>
+							)}
 						</div>
 					)}
 
