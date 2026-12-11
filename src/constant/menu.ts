@@ -384,6 +384,14 @@ export const MENU_SECTIONS: MenuSection[] = [
         roles: SUPERADMIN,
       },
       {
+        // Agente IA por WhatsApp: conversaciones, gestiones y números vinculados.
+        // The backend checks superadmin too (agente.routes.ts).
+        icon: Bot,
+        name: "Agente IA",
+        path: "/admin/agente",
+        roles: SUPERADMIN,
+      },
+      {
         // Everything sent through Twilio: stuck or failed messages and resend.
         icon: Send,
         name: "Salida WhatsApp",

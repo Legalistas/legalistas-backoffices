@@ -709,3 +709,11 @@ export const CAJA_ENDPOINT = `${API_BASE_URL}/caja`;
 
 // Workspace: gestión de trabajo tipo Asana (equipos, proyectos, tableros y tareas).
 export const WORKSPACE_ENDPOINT = `${API_BASE_URL}/workspace`;
+
+// Agente IA por WhatsApp (backend modules/agente)
+// Mi WhatsApp para el agente (cualquiera del equipo): GET, POST /codigo, POST /desactivar
+export const AGENTE_MI_VINCULO_ENDPOINT = `${API_BASE_URL}/agente/mi-vinculo`;
+// Módulo Agente (solo superadmin): estado, vínculos y conversaciones
+export const AGENTE_ESTADO_ENDPOINT = `${API_BASE_URL}/agente/estado`;
+export const AGENTE_VINCULOS_ENDPOINT = `${API_BASE_URL}/agente/vinculos`;
+export const AGENTE_CONVERSACIONES_ENDPOINT = `${API_BASE_URL}/agente/conversaciones`;

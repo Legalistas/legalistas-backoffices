@@ -1,6 +1,7 @@
 "use client";
 
 import {
+	Bot,
 	FileText,
 	Loader2,
 	Palmtree,
@@ -18,6 +19,7 @@ import {
 	EMPLOYMENT_BY_USER_ENDPOINT,
 	USERS_ENDPOINT,
 } from "@/constant/api-endpoints";
+import AgenteWhatsappSection from "@/components/agente/AgenteWhatsappSection";
 import ContractsTab from "@/components/members/ContractsTab";
 import LeavesTab from "@/components/members/LeavesTab";
 import PayrollsTab from "@/components/members/PayrollsTab";
@@ -30,7 +32,7 @@ import ProfileSummary from "@/components/profile/ProfileSummary";
 // read-only except requesting leaves and attaching their certificate.
 // Hidden since 2026-10-05, same as the HR file (EmployeeHrPage): Mi
 // asistencia, Mi legajo, Mis evaluaciones and Mi onboarding.
-type SectionKey = "data" | "legal" | "contracts" | "leaves" | "payrolls";
+type SectionKey = "data" | "legal" | "agente" | "contracts" | "leaves" | "payrolls";
 
 type Section = {
 	key: SectionKey;
@@ -41,6 +43,8 @@ type Section = {
 
 const DATA_SECTION: Section = { key: "data", label: "Mis datos", icon: UserIcon, color: "text-sky-600" };
 const LEGAL_SECTION: Section = { key: "legal", label: "Datos profesionales", icon: Scale, color: "text-violet-600" };
+// Asistente por WhatsApp (agente IA): every team member links their own number.
+const AGENTE_SECTION: Section = { key: "agente", label: "Asistente por WhatsApp", icon: Bot, color: "text-emerald-600" };
 const HR_SECTIONS: Section[] = [
 	{ key: "contracts", label: "Mi contrato", icon: FileText, color: "text-indigo-600" },
 	{ key: "payrolls", label: "Mis recibos", icon: Receipt, color: "text-amber-600" },
@@ -153,6 +157,7 @@ export default function MyProfilePage() {
 	const sections: Section[] = [
 		DATA_SECTION,
 		...(isLawyer ? [LEGAL_SECTION] : []),
+		AGENTE_SECTION,
 		...(user.employment ? HR_SECTIONS : []),
 	];
 	// The tab lives in the URL (?section=payrolls) so it can be linked directly.
@@ -253,6 +258,7 @@ export default function MyProfilePage() {
 								<LegalSection />
 							</div>
 						)}
+						{s.key === "agente" && <AgenteWhatsappSection />}
 						{s.key === "contracts" && <ContractsTab userId={userId} />}
 						{s.key === "leaves" && <LeavesTab userId={userId} />}
 						{s.key === "payrolls" && <PayrollsTab userId={userId} />}
