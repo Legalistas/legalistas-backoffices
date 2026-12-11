@@ -350,6 +350,21 @@ export default function WhatsappInbox() {
 		}
 	};
 
+	/** Out of "Campañas y agendas" into Contactos (until another campaign reaches it). */
+	const pasarAContactos = async () => {
+		if (abierta === null) return;
+		const id = abierta;
+		try {
+			await api(`/conversations/${id}/pasar-a-contactos`, { method: "POST" });
+			setAbierta(null);
+			setConversaciones((cs) => cs?.filter((c) => c.id !== id) ?? cs);
+			toast.success("Pasada a Contactos");
+			cargarLista();
+		} catch (err) {
+			toast.error((err as Error).message);
+		}
+	};
+
 	const enviar = async () => {
 		const texto = respuesta.trim();
 		if (!texto || abierta === null || enviando) return;
@@ -763,6 +778,18 @@ export default function WhatsappInbox() {
 								>
 									<MailWarning className="h-4 w-4" />
 								</Button>
+								{bandeja === "campanas" && (
+									<Button
+										variant="outline"
+										size="sm"
+										className="shrink-0"
+										title="La saca de Campañas y agendas sin borrar el historial. Si le llega otra campaña, vuelve."
+										onClick={pasarAContactos}
+									>
+										<UserRound className="mr-1 h-4 w-4" />
+										Pasar a Contactos
+									</Button>
+								)}
 								<Button
 									variant="outline"
 									size="sm"
