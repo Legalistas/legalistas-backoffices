@@ -78,13 +78,18 @@ const BANDEJAS = [
 ] as const;
 type Bandeja = (typeof BANDEJAS)[number]["valor"];
 
-/** Area filter (backend inbox.service): Legales = clients with an active case. */
+/**
+ * Top-level split (11/12/2026): Ventas and Legales never mix. Backend
+ * inbox.service `area`: Legales = clients with an active case; Ventas = the
+ * rest (leads and consultations), with its own tabs (BANDEJAS).
+ */
 const AREAS = [
-	{ valor: "", texto: "Todas" },
-	{ valor: "ventas", texto: "Ventas" },
-	{ valor: "legales", texto: "Legales" },
+	{ valor: "ventas", texto: "Ventas", ayuda: "Leads, consultas nuevas, automatizaciones y campañas" },
+	{ valor: "legales", texto: "Legales", ayuda: "Clientes con un caso activo" },
 ] as const;
 type Area = (typeof AREAS)[number]["valor"];
+/** These roles open the inbox on Legales; everyone else on Ventas. */
+const ROLES_LEGALES = ["directora_area_legal", "asistente_legal"];
 
 const LECTURA = [
 	{ valor: "", texto: "Todos" },
@@ -169,14 +174,18 @@ export default function WhatsappInbox() {
 	const [soyVendedora, setSoyVendedora] = useState<boolean | null>(null);
 	const [soloMias, setSoloMias] = useState(true);
 	const [bandeja, setBandeja] = useState<Bandeja>("contactos");
-	const [area, setArea] = useState<Area>("");
+	const [areaElegida, setArea] = useState<Area | null>(null);
+	const area: Area =
+		areaElegida ?? (ROLES_LEGALES.includes(session?.user?.role?.toLowerCase?.() ?? "") ? "legales" : "ventas");
+	// Ventas splits into BANDEJAS; Legales is a single list.
+	const enVentas = area === "ventas";
 	const [lectura, setLectura] = useState<Lectura>("");
 	const [campana, setCampana] = useState("");
 	const [campanas, setCampanas] = useState<CampanaBandeja[]>([]);
 	const [cerrados, setCerrados] = useState<Set<string>>(new Set());
 	// Pauta y Orgánicas son consultas nuevas: todavía no son leads de nadie.
-	const consultasNuevas = bandeja === "pauta" || bandeja === "organicas";
-	const filtrarMias = !!soyVendedora && soloMias && !consultasNuevas;
+	const consultasNuevas = enVentas && (bandeja === "pauta" || bandeja === "organicas");
+	const filtrarMias = enVentas && !!soyVendedora && soloMias && !consultasNuevas;
 	const [abierta, setAbierta] = useState<number | null>(null);
 	// "Nuevo mensaje": first template to a number that never wrote.
 	const [nuevo, setNuevo] = useState(false);
@@ -212,7 +221,10 @@ export default function WhatsappInbox() {
 		const url = new URLSearchParams(window.location.search);
 		const id = Number(url.get("contacto"));
 		const desde = BANDEJAS.find((b) => b.valor === url.get("bandeja"));
-		if (desde) setBandeja(desde.valor);
+		if (desde) {
+			setBandeja(desde.valor);
+			setArea("ventas");
+		} else if (url.get("area") === "legales") setArea("legales");
 		if (id > 0) {
 			setAbierta(id);
 			setSoloMias(false);
@@ -252,19 +264,19 @@ export default function WhatsappInbox() {
 	const cargarLista = useCallback(async () => {
 		if (!token || soyVendedora === null) return;
 		try {
-			const params = new URLSearchParams({ bandeja });
+			const params = new URLSearchParams(enVentas ? { bandeja } : {});
 			if (busqueda.trim()) params.set("q", busqueda.trim());
 			if (filtrarMias) params.set("sellerId", miId);
-			if (area) params.set("area", area);
+			params.set("area", area);
 			if (lectura) params.set("leido", lectura);
-			if (bandeja === "campanas" && campana) params.set("campanaId", campana);
+			if (enVentas && bandeja === "campanas" && campana) params.set("campanaId", campana);
 			const r = await api<{ data: Conversacion[] }>(`/conversations?${params}`);
 			setConversaciones(r.data);
 		} catch (err) {
 			setConversaciones((prev) => prev ?? []);
 			toast.error((err as Error).message);
 		}
-	}, [api, token, busqueda, soyVendedora, filtrarMias, miId, bandeja, area, lectura, campana]);
+	}, [api, token, busqueda, soyVendedora, filtrarMias, miId, bandeja, area, enVentas, lectura, campana]);
 
 	// Campaigns of the "Campañas y agendas" tab: its selector and group order.
 	useEffect(() => {
@@ -385,7 +397,7 @@ export default function WhatsappInbox() {
 	};
 
 	/** "Campañas y agendas" with no campaign chosen: the list goes in one group per campaign. */
-	const agrupada = bandeja === "campanas" && !campana;
+	const agrupada = enVentas && bandeja === "campanas" && !campana;
 
 	const fila = (c: Conversacion) => (
 		<button
@@ -441,8 +453,36 @@ export default function WhatsappInbox() {
 				</p>
 			</div>
 
-			{/* Bandejas separadas (sprint 4.a): no se mezclan. */}
-			<div role="tablist" aria-label="Bandejas de WhatsApp" className="flex flex-wrap gap-2">
+			{/* Ventas y Legales, separados (11/12/2026). */}
+			<div role="tablist" aria-label="Área" className="flex gap-1 border-b border-border">
+				{AREAS.map((a) => (
+					<button
+						key={a.valor}
+						type="button"
+						role="tab"
+						aria-selected={area === a.valor}
+						title={a.ayuda}
+						onClick={() => {
+							if (area === a.valor) return;
+							setArea(a.valor);
+							setConversaciones(null);
+							setAbierta(null);
+						}}
+						className={cn(
+							"-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors",
+							area === a.valor
+								? "border-primary text-foreground"
+								: "border-transparent text-muted-foreground hover:text-foreground",
+						)}
+					>
+						{a.texto}
+					</button>
+				))}
+			</div>
+
+			{/* Bandejas de Ventas (sprint 4.a): no se mezclan. */}
+			{enVentas && (
+			<div role="tablist" aria-label="Bandejas de Ventas" className="flex flex-wrap gap-2">
 				{BANDEJAS.map((b) => (
 					<Button
 						key={b.valor}
@@ -461,6 +501,7 @@ export default function WhatsappInbox() {
 					</Button>
 				))}
 			</div>
+			)}
 
 			<div className="grid h-[calc(100vh-260px)] min-h-120 grid-cols-1 overflow-hidden rounded-xl border border-border bg-card md:grid-cols-[320px_1fr]">
 				{/* Conversation list */}
@@ -484,30 +525,14 @@ export default function WhatsappInbox() {
 								title="Nuevo mensaje"
 								onClick={() => {
 									setNuevo(true);
-									setEsConsulta(bandeja === "organicas");
+									setEsConsulta(enVentas && bandeja === "organicas");
 									setAbierta(null);
 								}}
 							>
 								<Plus className="h-4 w-4" />
 							</Button>
 						</div>
-						<div className="mt-2 grid grid-cols-2 gap-2">
-							<select
-								value={area}
-								onChange={(e) => {
-									setArea(e.target.value as Area);
-									setConversaciones(null);
-								}}
-								aria-label="Área"
-								title="Legales: clientes con un caso activo. Ventas: el resto (leads y consultas)."
-								className="h-8 rounded-md border border-input bg-background px-2 text-sm"
-							>
-								{AREAS.map((a) => (
-									<option key={a.valor} value={a.valor}>
-										{a.valor ? a.texto : "Legales y Ventas"}
-									</option>
-								))}
-							</select>
+						<div className="mt-2">
 							<select
 								value={lectura}
 								onChange={(e) => {
@@ -515,7 +540,7 @@ export default function WhatsappInbox() {
 									setConversaciones(null);
 								}}
 								aria-label="Leídos"
-								className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+								className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm"
 							>
 								{LECTURA.map((l) => (
 									<option key={l.valor} value={l.valor}>
@@ -524,7 +549,7 @@ export default function WhatsappInbox() {
 								))}
 							</select>
 						</div>
-						{bandeja === "campanas" && (
+						{enVentas && bandeja === "campanas" && (
 							<select
 								value={campana}
 								onChange={(e) => {
@@ -543,7 +568,7 @@ export default function WhatsappInbox() {
 								<option value={SIN_CAMPANA}>Agendas, sin campaña</option>
 							</select>
 						)}
-						{soyVendedora && !consultasNuevas && (
+						{enVentas && soyVendedora && !consultasNuevas && (
 							<div className="mt-2 grid grid-cols-2 gap-2">
 								{[true, false].map((mias) => (
 									<Button
@@ -575,7 +600,7 @@ export default function WhatsappInbox() {
 								<MessageCircle className="h-8 w-8 opacity-40" />
 								{busqueda.trim()
 									? "No hay conversaciones con esa búsqueda."
-									: area || lectura || (bandeja === "campanas" && campana)
+									: lectura || (enVentas && bandeja === "campanas" && campana)
 										? "No hay conversaciones con estos filtros."
 										: filtrarMias
 										? "Ninguna de tus leads tiene conversación todavía."
