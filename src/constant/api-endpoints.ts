@@ -645,6 +645,7 @@ export const SISFE_CASO_ENDPOINT = (caseId: number | string) =>
 export const PAPA_NOEL_ENDPOINT = `${API_BASE_URL}/celebraciones/papa-noel`;
 export const GRINCH_ENDPOINT = `${API_BASE_URL}/celebraciones/grinch`;
 export const FUEGOS_ENDPOINT = `${API_BASE_URL}/celebraciones/fuegos`;
+export const CELEBRACIONES_CONFIG_ENDPOINT = `${API_BASE_URL}/celebraciones/config`;
 
 // CRM Analyzer - notas crudas → mensaje prolijo para la abogada/o (IA)
 export const CRM_ANALYZER_ENDPOINT = `${API_BASE_URL}/crm-analyzer/analyze`;

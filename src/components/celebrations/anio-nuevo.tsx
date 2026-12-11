@@ -1,8 +1,7 @@
 "use client";
 
-import { useSession } from "next-auth/react";
 import { type CSSProperties, useEffect, useState } from "react";
-import { io } from "socket.io-client";
+import { useEventoCelebraciones } from "./global";
 import { evento } from "./navidad";
 
 // New Year (11/12/2026): a fireworks show with a "¡Feliz 2027!" sign, shortly
@@ -43,24 +42,11 @@ const nuevoShow = (): Cohete[] =>
 	}));
 
 export function AnioNuevo({ automatico }: { automatico: boolean }) {
-	const { data: session } = useSession();
-	const token = session?.user?.accessToken;
 	const [show, setShow] = useState<{ n: number; cohetes: Cohete[] } | null>(null);
 	const lanzar = () => setShow((s) => ({ n: (s?.n ?? 0) + 1, cohetes: nuevoShow() }));
 
 	// Jonatan sends it to everyone (Configuración → Apariencia).
-	useEffect(() => {
-		if (!token) return;
-		const socket = io(`${process.env.NEXT_PUBLIC_BACKEND_URL}/celebraciones`, {
-			auth: { token },
-			path: "/socket.io",
-			transports: ["websocket", "polling"],
-		});
-		socket.on("fuegos", lanzar);
-		return () => {
-			socket.disconnect();
-		};
-	}, [token]);
+	useEventoCelebraciones("fuegos", lanzar);
 	// "Ver ahora" in Apariencia.
 	useEffect(() => {
 		window.addEventListener(evento("fuegos"), lanzar);

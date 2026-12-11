@@ -8,6 +8,8 @@ import { Toaster } from "sonner";
 import AnniversaryGreeting from "@/components/celebrations/AnniversaryGreeting";
 import BirthdayGreeting from "@/components/celebrations/BirthdayGreeting";
 import { AnioNuevo, ExitoAnioNuevo } from "@/components/celebrations/anio-nuevo";
+import { SincronizarCelebraciones } from "@/components/celebrations/global";
+import { SaludoFiestas } from "@/components/celebrations/saludo-fiestas";
 import {
 	AdornoNavidad,
 	ExitoNavidad,
@@ -81,9 +83,11 @@ export default function AdminLayout({
 					<AdminContent>{children}</AdminContent>
 				</SidebarInset>
 			</SidebarProvider>
-			{navidad.visible && <AdornoNavidad encuentro={encuentro.encendido} />}
+			<SincronizarCelebraciones />
+			<SaludoFiestas />
+			{navidad.visible && <AdornoNavidad encuentro={encuentro.activo} />}
 			{/* Mounted whenever it is on, so "Ver ahora" and "para todos" work any day; on its own only in season. */}
-			{anioNuevo.encendido && <AnioNuevo automatico={anioNuevo.visible} />}
+			{anioNuevo.activo && <AnioNuevo automatico={anioNuevo.visible} />}
 			{/* Top toasts (mentions, priority notices) start below the h-14 header so they don't cover the bell. */}
 			<Toaster
 				offset={{ top: 68 }}
