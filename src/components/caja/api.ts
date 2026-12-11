@@ -25,13 +25,17 @@ export const fijarAmbitoCaja = (ambito: CajaAmbito) => {
 };
 export const ambitoCaja = () => ambitoActual;
 
-/** fetch contra la caja abierta con el token de la sesión. Tira CajaApiError con el mensaje del backend. */
+/**
+ * fetch contra la caja abierta con el token de la sesión (o contra la otra, con
+ * `init.ambito`: los pases entre la Contable y la privada). Tira CajaApiError
+ * con el mensaje del backend.
+ */
 export async function cajaFetch<T>(
 	path: string,
 	token: string | undefined,
-	init: { method?: string; json?: unknown } = {},
+	init: { method?: string; json?: unknown; ambito?: CajaAmbito } = {},
 ): Promise<T> {
-	const base = ambitoActual === "PRIVADA" ? CAJA_PRIVADA_ENDPOINT : CAJA_ENDPOINT;
+	const base = (init.ambito ?? ambitoActual) === "PRIVADA" ? CAJA_PRIVADA_ENDPOINT : CAJA_ENDPOINT;
 	const res = await fetch(`${base}${path}`, {
 		method: init.method ?? "GET",
 		headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -43,6 +47,15 @@ export async function cajaFetch<T>(
 	}
 	return body as T;
 }
+
+/** La otra caja de un pase. */
+export const otroAmbito = (ambito: CajaAmbito): CajaAmbito =>
+	ambito === "PRIVADA" ? "CONTABLE" : "PRIVADA";
+
+export const AMBITO_LABEL: Record<CajaAmbito, string> = {
+	CONTABLE: "Caja Contable",
+	PRIVADA: "Caja Agustín privada",
+};
 
 const ars = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" });
 export const formatARS = (n: number) => ars.format(n);

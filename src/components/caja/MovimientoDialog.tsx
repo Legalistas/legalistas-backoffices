@@ -1,6 +1,7 @@
 "use client";
 
-import { Loader2, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, Loader2, TrendingDown, TrendingUp } from "lucide-react";
+import { useSession } from "next-auth/react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
 	Select,
 	SelectContent,
@@ -24,6 +26,7 @@ import {
 import { type ClosingOption, ClosingsCombobox } from "@/components/shared/ClosingsCombobox";
 import { Textarea } from "@/components/ui/textarea";
 import { CLOSINGS_ENDPOINT } from "@/constant/api-endpoints";
+import { CAJA_PRIVADA_USER_IDS } from "@/constant/caja";
 import { cn } from "@/lib/utils";
 import type {
 	Caja,
@@ -31,22 +34,29 @@ import type {
 	CajaMovimiento,
 	CajaMovimientoTipo,
 	CajaRubro,
+	CajasResponse,
 	ConceptoCobro,
 } from "@/types/caja";
 import {
+	AMBITO_LABEL,
+	ambitoCaja,
 	cajaFetch,
+	cajasOperables,
 	esCambio,
 	formatARS,
 	formatUSD,
 	hoyISO,
 	leerNumero,
 	MONEDA_LABEL,
+	otroAmbito,
 } from "./api";
 import CotizacionSelect, { A_MANO, aTexto } from "./CotizacionSelect";
 import { useCotizaciones, useRubros } from "./useCajas";
 
 const SIN_SUBRUBRO = "none";
 const CASA_INICIAL = "bolsa"; // MEP
+// Rubro que se propone cuando la plata entra en la caja privada desde la Contable.
+const RUBRO_INGRESO_DESDE_LEGALISTAS = "ingreso desde legalistas";
 
 // Income rubros that can collect a case's closing; same names as the backend's CONCEPTO_RUBRO.
 const CONCEPTO_DEL_RUBRO: Record<string, ConceptoCobro> = { honorarios: "fee", pcl: "pcl" };
@@ -90,6 +100,13 @@ export default function MovimientoDialog({
 }: MovimientoDialogProps) {
 	const editando = movimiento ?? null;
 	const esTransferencia = !!editando?.transferenciaId;
+	// Pase entre la Caja Contable y la privada: egreso de un lado, ingreso del
+	// otro, cada uno con su rubro. Editándolo solo cambian rubro y descripción.
+	const esPase = !!editando?.paseId;
+	const ambito = ambitoCaja();
+	const otro = otroAmbito(ambito);
+	const { data: session } = useSession();
+	const puedePasar = !editando && CAJA_PRIVADA_USER_IDS.includes(Number(session?.user?.id));
 	// Compra o venta de dólares: cada punta tiene su monto, no se corrige acá.
 	const cambioDeMoneda = !!editando && esCambio(editando);
 	const { rubros, loading: loadingRubros } = useRubros(token, open && !esTransferencia);
@@ -111,9 +128,20 @@ export default function MovimientoDialog({
 	const [cierres, setCierres] = useState<CierreOpcion[] | null>(null);
 	const [cierresError, setCierresError] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
+	const [pase, setPase] = useState(false);
+	const [cajasOtras, setCajasOtras] = useState<{ caja: Caja; label: string }[] | null>(null);
+	const [rubrosOtros, setRubrosOtros] = useState<CajaRubro[]>([]);
+	const [paseError, setPaseError] = useState<string | null>(null);
+	const [cajaOtraId, setCajaOtraId] = useState("");
+	const [rubroOtroId, setRubroOtroId] = useState("");
+	const [subRubroOtroId, setSubRubroOtroId] = useState(SIN_SUBRUBRO);
 
 	useEffect(() => {
 		if (!open) return;
+		setPase(false);
+		setCajaOtraId("");
+		setRubroOtroId("");
+		setSubRubroOtroId(SIN_SUBRUBRO);
 		if (editando) {
 			setCajaId(String(editando.cajaId));
 			setTipo(editando.tipo);
@@ -142,7 +170,7 @@ export default function MovimientoDialog({
 
 	// En dólares: se propone el MEP del día; se puede elegir otro dólar o
 	// escribir el valor a mano.
-	const pideCotizacion = moneda === "USD" && !esTransferencia;
+	const pideCotizacion = moneda === "USD" && !esTransferencia && !esPase;
 	const cotizaciones = useCotizaciones(token, open && pideCotizacion);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: solo al llegar las cotizaciones o pasar a dólares
 	useEffect(() => {
@@ -205,10 +233,46 @@ export default function MovimientoDialog({
 	const rubro = rubrosDelTipo.find((r) => String(r.id) === rubroId);
 	const cajaSel = opcionesCaja.find((c) => String(c.id) === cajaId);
 
+	// Pase: cajas y rubros de la otra caja (Contable ↔ privada).
+	const otroTipo: CajaMovimientoTipo = tipo === "INGRESO" ? "EGRESO" : "INGRESO";
+	useEffect(() => {
+		if (!open || !pase || !token || cajasOtras) return;
+		setPaseError(null);
+		Promise.all([
+			cajaFetch<{ data: CajasResponse }>("/cajas", token, { ambito: otro }),
+			cajaFetch<{ data: CajaRubro[] }>("/rubros", token, { ambito: otro }),
+		])
+			.then(([cajasRes, rubrosRes]) => {
+				const lista = cajasOperables(cajasRes.data.cajas.filter((c) => c.activa));
+				setCajasOtras(lista);
+				setRubrosOtros(rubrosRes.data);
+				setCajaOtraId((actual) => actual || (lista[0] ? String(lista[0].caja.id) : ""));
+			})
+			.catch((e: Error) =>
+				setPaseError(`No se pudo abrir la ${AMBITO_LABEL[otro]}: ${e.message}`),
+			);
+	}, [open, pase, token, cajasOtras, otro]);
+	const rubrosOtrosDelTipo = useMemo(
+		() => rubrosOtros.filter((r) => r.tipo === "AMBOS" || r.tipo === otroTipo),
+		[rubrosOtros, otroTipo],
+	);
+	// Plata que entra en la privada: se propone "Ingreso desde Legalistas".
+	useEffect(() => {
+		setSubRubroOtroId(SIN_SUBRUBRO);
+		const sugerido =
+			otro === "PRIVADA" && otroTipo === "INGRESO"
+				? rubrosOtrosDelTipo.find(
+						(r) => r.nombre.trim().toLowerCase() === RUBRO_INGRESO_DESDE_LEGALISTAS,
+					)
+				: undefined;
+		setRubroOtroId(sugerido ? String(sugerido.id) : "");
+	}, [otro, otroTipo, rubrosOtrosDelTipo]);
+	const rubroOtro = rubrosOtrosDelTipo.find((r) => String(r.id) === rubroOtroId);
+
 	// New Honorarios or PCL income: it can be the cobro of a case's closing, as
 	// in the old cash box. Editing keeps the movement as it is.
 	const concepto =
-		!editando && tipo === "INGRESO" && rubro
+		!editando && !pase && tipo === "INGRESO" && rubro
 			? CONCEPTO_DEL_RUBRO[rubro.nombre.trim().toLowerCase()]
 			: undefined;
 	useEffect(() => {
@@ -267,6 +331,10 @@ export default function MovimientoDialog({
 			toast.error(esTransferencia ? "Completá monto y fecha" : "Completá caja, monto, fecha y rubro");
 			return;
 		}
+		if (pase && (!cajaOtraId || !rubroOtroId)) {
+			toast.error(`Elegí la caja y el rubro de la ${AMBITO_LABEL[otro]}`);
+			return;
+		}
 		const cobro = !!closingId && !!concepto;
 		if (cobro && moneda === "USD") {
 			toast.error("El cobro de una causa se carga en pesos");
@@ -308,6 +376,17 @@ export default function MovimientoDialog({
 					},
 				});
 				toast.success(res.message);
+			} else if (pase) {
+				const res = await cajaFetch<{ message: string }>("/pases", token, {
+					method: "POST",
+					json: {
+						...datos,
+						cajaOtraId: Number(cajaOtraId),
+						rubroOtroId: Number(rubroOtroId),
+						subRubroOtroId: subRubroOtroId === SIN_SUBRUBRO ? null : Number(subRubroOtroId),
+					},
+				});
+				toast.success(res.message);
 			} else if (editando) {
 				await cajaFetch(`/movimientos/${editando.id}`, token, { method: "PUT", json: datos });
 				toast.success(
@@ -315,7 +394,9 @@ export default function MovimientoDialog({
 						? "Operación actualizada"
 						: esTransferencia
 							? "Transferencia actualizada"
-							: "Movimiento actualizado",
+							: esPase
+								? "Pase actualizado"
+								: "Movimiento actualizado",
 				);
 			} else {
 				await cajaFetch("/movimientos", token, { method: "POST", json: datos });
@@ -339,7 +420,9 @@ export default function MovimientoDialog({
 							? "Editar compra o venta de dólares"
 							: esTransferencia
 								? "Editar transferencia"
-								: editando
+								: esPase
+									? "Editar pase"
+									: editando
 									? "Editar movimiento"
 									: "Registrar movimiento"}
 					</DialogTitle>
@@ -348,7 +431,9 @@ export default function MovimientoDialog({
 							? "Se pueden corregir la fecha y la descripción. Para cambiar los montos, anulala y cargala de nuevo."
 							: esTransferencia
 								? `${editando?.tipo === "EGRESO" ? "De" : "Hacia"} ${editando?.caja.nombre}, ${editando?.tipo === "EGRESO" ? "a" : "desde"} ${editando?.cajaContraparte?.nombre ?? "otra caja"}. El monto y la fecha cambian en las dos cajas.`
-								: "Ingreso o egreso de una caja, en pesos o en dólares."}
+								: esPase
+									? `Pase ${editando?.tipo === "EGRESO" ? "a la" : "desde la"} ${editando?.cajaPase ? `${AMBITO_LABEL[editando.cajaPase.ambito]} · ${editando.cajaPase.nombre}` : `${AMBITO_LABEL[otro]}`}. Acá se corrigen el rubro y la descripción; para cambiar el monto o la fecha, anulalo (se anula en las dos cajas) y cargalo de nuevo.`
+									: "Ingreso o egreso de una caja, en pesos o en dólares."}
 					</DialogDescription>
 				</DialogHeader>
 
@@ -361,6 +446,7 @@ export default function MovimientoDialog({
 										key={t}
 										type="button"
 										variant="outline"
+										disabled={esPase}
 										onClick={() => cambiarTipo(t)}
 										className={cn(
 											tipo === t &&
@@ -381,7 +467,11 @@ export default function MovimientoDialog({
 
 							<div className="space-y-2">
 								<Label>Caja</Label>
-								<Select value={cajaId} onValueChange={setCajaId} disabled={opcionesCaja.length <= 1}>
+								<Select
+									value={cajaId}
+									onValueChange={setCajaId}
+									disabled={esPase || opcionesCaja.length <= 1}
+								>
 									<SelectTrigger className="w-full">
 										<SelectValue placeholder="Seleccionar caja" />
 									</SelectTrigger>
@@ -439,7 +529,7 @@ export default function MovimientoDialog({
 								inputMode="decimal"
 								placeholder="0,00"
 								value={monto}
-								disabled={cambioDeMoneda}
+								disabled={cambioDeMoneda || esPase}
 								onChange={(e) => setMonto(e.target.value.replace(/[^\d.,]/g, ""))}
 							/>
 						</div>
@@ -449,6 +539,7 @@ export default function MovimientoDialog({
 								id="caja-fecha"
 								type="date"
 								value={fecha}
+								disabled={esPase}
 								onChange={(e) => setFecha(e.target.value)}
 							/>
 						</div>
@@ -554,6 +645,91 @@ export default function MovimientoDialog({
 						</div>
 					)}
 
+					{puedePasar && (
+						<div className="space-y-3 rounded-md border p-3">
+							<div className="flex items-center justify-between gap-3">
+								<Label htmlFor="caja-pase" className="flex items-center gap-2">
+									<ArrowLeftRight className="h-4 w-4" />
+									Pase con la {AMBITO_LABEL[otro]}
+								</Label>
+								<Switch id="caja-pase" checked={pase} onCheckedChange={setPase} />
+							</div>
+							{pase && (
+								<>
+									<p className="text-xs text-muted-foreground">
+										{tipo === "EGRESO"
+											? `Sale de esta caja y entra como ingreso en la ${AMBITO_LABEL[otro]}.`
+											: `Entra en esta caja y sale como egreso de la ${AMBITO_LABEL[otro]}.`}{" "}
+										Cuenta como ingreso y gasto en las dos; anulando uno se anulan los dos.
+									</p>
+									{paseError ? (
+										<p className="text-sm text-destructive">{paseError}</p>
+									) : (
+										<>
+											<div className="space-y-2">
+												<Label>Caja en la {AMBITO_LABEL[otro]}</Label>
+												<Select value={cajaOtraId} onValueChange={setCajaOtraId}>
+													<SelectTrigger className="w-full">
+														<SelectValue placeholder={cajasOtras ? "Seleccionar caja" : "Cargando…"} />
+													</SelectTrigger>
+													<SelectContent>
+														{(cajasOtras ?? []).map(({ caja, label }) => (
+															<SelectItem key={caja.id} value={String(caja.id)}>
+																{label}
+															</SelectItem>
+														))}
+													</SelectContent>
+												</Select>
+											</div>
+											<div className="space-y-2">
+												<Label>
+													Rubro del {otroTipo === "INGRESO" ? "ingreso" : "egreso"} en la{" "}
+													{AMBITO_LABEL[otro]}
+												</Label>
+												<Select
+													value={rubroOtroId}
+													onValueChange={(v) => {
+														setRubroOtroId(v);
+														setSubRubroOtroId(SIN_SUBRUBRO);
+													}}
+												>
+													<SelectTrigger className="w-full">
+														<SelectValue placeholder={cajasOtras ? "Seleccionar rubro" : "Cargando…"} />
+													</SelectTrigger>
+													<SelectContent>
+														{rubrosOtrosDelTipo.map((r) => (
+															<SelectItem key={r.id} value={String(r.id)}>
+																{r.nombre}
+															</SelectItem>
+														))}
+													</SelectContent>
+												</Select>
+											</div>
+											{rubroOtro?.subRubros && rubroOtro.subRubros.length > 0 && (
+												<div className="space-y-2">
+													<Label>Sub-rubro en la {AMBITO_LABEL[otro]}</Label>
+													<Select value={subRubroOtroId} onValueChange={setSubRubroOtroId}>
+														<SelectTrigger className="w-full">
+															<SelectValue />
+														</SelectTrigger>
+														<SelectContent>
+															<SelectItem value={SIN_SUBRUBRO}>Sin sub-rubro</SelectItem>
+															{rubroOtro.subRubros.map((s) => (
+																<SelectItem key={s.id} value={String(s.id)}>
+																	{s.nombre}
+																</SelectItem>
+															))}
+														</SelectContent>
+													</Select>
+												</div>
+											)}
+										</>
+									)}
+								</>
+							)}
+						</div>
+					)}
+
 					<div className="space-y-2">
 						<Label htmlFor="caja-desc">Descripción</Label>
 						<Textarea
@@ -572,7 +748,7 @@ export default function MovimientoDialog({
 					</Button>
 					<Button onClick={guardar} disabled={saving}>
 						{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-						{editando ? "Guardar cambios" : "Registrar"}
+						{editando ? "Guardar cambios" : pase ? "Registrar pase" : "Registrar"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

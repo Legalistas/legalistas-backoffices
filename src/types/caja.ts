@@ -115,6 +115,12 @@ export interface CajaMovimiento {
 	cajaContraparte: { id: number; nombre: string } | null;
 	/** La otra punta. Si su moneda es distinta, es una compra o venta de dólares. */
 	contraparte: { moneda: CajaMoneda; monto: number } | null;
+	/**
+	 * Pase entre la Caja Contable y la privada: cuenta como ingreso o gasto (con
+	 * rubro) y tiene su otro lado en `cajaPase`. Se anulan juntos.
+	 */
+	paseId?: string | null;
+	cajaPase?: { id: number; nombre: string; ambito: "CONTABLE" | "PRIVADA" } | null;
 }
 
 export interface CajaMovimientosResponse {

@@ -48,6 +48,7 @@ import { exportarExcel, exportarPdf } from "@/lib/exportar";
 import { cn } from "@/lib/utils";
 import type { Caja, CajaMovimiento, CajaMovimientosResponse } from "@/types/caja";
 import {
+	AMBITO_LABEL,
 	cajaFetch,
 	esCambio,
 	esCompraDeDolares,
@@ -138,6 +139,8 @@ function AnularDialog({
 							? "Es una compra o venta de dólares: se anulan las dos puntas (los pesos y los dólares)."
 							: movimiento?.transferenciaId
 								? "Es una transferencia: se anulan las dos puntas."
+								: movimiento?.paseId
+									? "Es un pase entre la Caja Contable y la privada: se anula en las dos cajas."
 								: movimiento?.closingId
 									? "Es el cobro de un cierre: el cierre vuelve a Parcial o Pendiente y su fila de Gastos e Ingresos, a pendiente."
 									: movimiento?.scheduledTransactionId
@@ -432,6 +435,13 @@ export default function MovimientosPanel({
 												{m.rubro?.nombre ?? "—"}
 												{m.subRubro && (
 													<span className="text-muted-foreground"> › {m.subRubro.nombre}</span>
+												)}
+												{m.cajaPase && (
+													<Badge variant="secondary" className="mt-1 flex w-fit gap-1">
+														<ArrowLeftRight className="h-3 w-3" />
+														Pase {m.tipo === "EGRESO" ? "a" : "desde"}{" "}
+														{AMBITO_LABEL[m.cajaPase.ambito]} · {m.cajaPase.nombre}
+													</Badge>
 												)}
 											</span>
 										)}
