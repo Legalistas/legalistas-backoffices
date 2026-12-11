@@ -97,7 +97,7 @@ export const WHATSAPP = [...VENTAS, ...LEGAL_INTERNO, ...MARKETING];
  * Mirror of CAMPANAS_ROLES in the backend.
  */
 export const CAMPANAS_VENTAS = [...SUPERADMIN, DIRECTORA_AREA_VENTAS, DIRECTORA_AREA_MARKETING];
-export const CAMPANAS_LEGALES = [...SUPERADMIN, DIRECTORA_AREA_LEGAL];
+export const CAMPANAS_LEGALES = [...SUPERADMIN, DIRECTORA_AREA_LEGAL, ASISTENTE_LEGAL];
 export const CAMPANAS = [...new Set([...CAMPANAS_VENTAS, ...CAMPANAS_LEGALES])];
 
 // Pruebas del bot de WhatsApp (/admin/test/bot): todo el equipo menos los

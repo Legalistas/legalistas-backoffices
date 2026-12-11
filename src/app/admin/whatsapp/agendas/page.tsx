@@ -32,7 +32,7 @@ export default function AgendasWhatsappPage() {
 				<div className="flex min-h-[60vh] flex-col items-center justify-center gap-2 text-center">
 					<p className="text-sm font-medium text-foreground">Sin acceso</p>
 					<p className="max-w-md text-xs text-muted-foreground">
-						Las agendas y campañas de WhatsApp son para dirección, Ventas, Marketing y la dirección de Legales.
+						Las agendas y campañas de WhatsApp son para dirección, Ventas, Marketing y Legales (directora y asistente).
 					</p>
 				</div>
 			}
