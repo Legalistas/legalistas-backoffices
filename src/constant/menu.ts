@@ -92,8 +92,13 @@ export const LIQUIDACION = [...SUPERADMIN, DIRECTORA_AREA_LEGAL, ABOGADO_REPRESE
 export const SISTEMAS = [ADMINISTRATOR, DIRECTOR_AREA_IT];
 /** WhatsApp inbox: Sales, in-house Legal and Marketing. Mirror of WHATSAPP_ROLES in the backend. */
 export const WHATSAPP = [...VENTAS, ...LEGAL_INTERNO, ...MARKETING];
-/** WhatsApp agendas and campaigns (mass sending). Mirror of CAMPANAS_ROLES in the backend. */
-export const CAMPANAS = [...SUPERADMIN, DIRECTORA_AREA_VENTAS, DIRECTORA_AREA_MARKETING];
+/**
+ * WhatsApp agendas and campaigns (mass sending), each area its own (11/12/2026).
+ * Mirror of CAMPANAS_ROLES in the backend.
+ */
+export const CAMPANAS_VENTAS = [...SUPERADMIN, DIRECTORA_AREA_VENTAS, DIRECTORA_AREA_MARKETING];
+export const CAMPANAS_LEGALES = [...SUPERADMIN, DIRECTORA_AREA_LEGAL];
+export const CAMPANAS = [...new Set([...CAMPANAS_VENTAS, ...CAMPANAS_LEGALES])];
 
 // Pruebas del bot de WhatsApp (/admin/test/bot): todo el equipo menos los
 // abogados representantes (Jona, 16/11/2026), igual que /potenciales/simular en

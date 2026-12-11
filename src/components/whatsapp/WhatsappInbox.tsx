@@ -77,15 +77,18 @@ const BANDEJAS = [
 	},
 ] as const;
 type Bandeja = (typeof BANDEJAS)[number]["valor"];
+/** Legales has no new consultations (pauta / orgánicas): only these tabs. */
+const BANDEJAS_LEGALES: readonly Bandeja[] = ["contactos", "automatizaciones", "campanas"];
 
 /**
  * Top-level split (11/12/2026): Ventas and Legales never mix. Backend
  * inbox.service `area`: Legales = clients with an active case; Ventas = the
- * rest (leads and consultations), with its own tabs (BANDEJAS).
+ * rest (leads and consultations). Each has its own tabs (BANDEJAS) and its own
+ * agendas and campaigns.
  */
 const AREAS = [
 	{ valor: "ventas", texto: "Ventas", ayuda: "Leads, consultas nuevas, automatizaciones y campañas" },
-	{ valor: "legales", texto: "Legales", ayuda: "Clientes con un caso activo" },
+	{ valor: "legales", texto: "Legales", ayuda: "Clientes con un caso activo, automatizaciones y campañas de Legales" },
 ] as const;
 type Area = (typeof AREAS)[number]["valor"];
 /** These roles open the inbox on Legales; everyone else on Ventas. */
@@ -177,8 +180,9 @@ export default function WhatsappInbox() {
 	const [areaElegida, setArea] = useState<Area | null>(null);
 	const area: Area =
 		areaElegida ?? (ROLES_LEGALES.includes(session?.user?.role?.toLowerCase?.() ?? "") ? "legales" : "ventas");
-	// Ventas splits into BANDEJAS; Legales is a single list.
+	// Ventas uses every BANDEJA; Legales only BANDEJAS_LEGALES.
 	const enVentas = area === "ventas";
+	const bandejas = enVentas ? BANDEJAS : BANDEJAS.filter((b) => BANDEJAS_LEGALES.includes(b.valor));
 	const [lectura, setLectura] = useState<Lectura>("");
 	const [campana, setCampana] = useState("");
 	const [campanas, setCampanas] = useState<CampanaBandeja[]>([]);
@@ -264,12 +268,12 @@ export default function WhatsappInbox() {
 	const cargarLista = useCallback(async () => {
 		if (!token || soyVendedora === null) return;
 		try {
-			const params = new URLSearchParams(enVentas ? { bandeja } : {});
+			const params = new URLSearchParams({ bandeja });
 			if (busqueda.trim()) params.set("q", busqueda.trim());
 			if (filtrarMias) params.set("sellerId", miId);
 			params.set("area", area);
 			if (lectura) params.set("leido", lectura);
-			if (enVentas && bandeja === "campanas" && campana) params.set("campanaId", campana);
+			if (bandeja === "campanas" && campana) params.set("campanaId", campana);
 			const r = await api<{ data: Conversacion[] }>(`/conversations?${params}`);
 			setConversaciones(r.data);
 		} catch (err) {
@@ -281,10 +285,10 @@ export default function WhatsappInbox() {
 	// Campaigns of the "Campañas y agendas" tab: its selector and group order.
 	useEffect(() => {
 		if (!token || bandeja !== "campanas") return;
-		api<{ data: CampanaBandeja[] }>("/conversations/campanas")
+		api<{ data: CampanaBandeja[] }>(`/conversations/campanas?area=${area}`)
 			.then((r) => setCampanas(r.data))
 			.catch(() => {});
-	}, [api, token, bandeja]);
+	}, [api, token, bandeja, area]);
 
 	const cargarHilo = useCallback(
 		async (id: number) => {
@@ -397,7 +401,7 @@ export default function WhatsappInbox() {
 	};
 
 	/** "Campañas y agendas" with no campaign chosen: the list goes in one group per campaign. */
-	const agrupada = enVentas && bandeja === "campanas" && !campana;
+	const agrupada = bandeja === "campanas" && !campana;
 
 	const fila = (c: Conversacion) => (
 		<button
@@ -465,6 +469,9 @@ export default function WhatsappInbox() {
 						onClick={() => {
 							if (area === a.valor) return;
 							setArea(a.valor);
+							// Each area has its own campaigns; Legales has no pauta / orgánicas.
+							setCampana("");
+							if (a.valor === "legales" && !BANDEJAS_LEGALES.includes(bandeja)) setBandeja("contactos");
 							setConversaciones(null);
 							setAbierta(null);
 						}}
@@ -480,10 +487,9 @@ export default function WhatsappInbox() {
 				))}
 			</div>
 
-			{/* Bandejas de Ventas (sprint 4.a): no se mezclan. */}
-			{enVentas && (
-			<div role="tablist" aria-label="Bandejas de Ventas" className="flex flex-wrap gap-2">
-				{BANDEJAS.map((b) => (
+			{/* Bandejas de cada área (sprint 4.a): no se mezclan. */}
+			<div role="tablist" aria-label={enVentas ? "Bandejas de Ventas" : "Bandejas de Legales"} className="flex flex-wrap gap-2">
+				{bandejas.map((b) => (
 					<Button
 						key={b.valor}
 						role="tab"
@@ -501,7 +507,6 @@ export default function WhatsappInbox() {
 					</Button>
 				))}
 			</div>
-			)}
 
 			<div className="grid h-[calc(100vh-260px)] min-h-120 grid-cols-1 overflow-hidden rounded-xl border border-border bg-card md:grid-cols-[320px_1fr]">
 				{/* Conversation list */}
@@ -549,7 +554,7 @@ export default function WhatsappInbox() {
 								))}
 							</select>
 						</div>
-						{enVentas && bandeja === "campanas" && (
+						{bandeja === "campanas" && (
 							<select
 								value={campana}
 								onChange={(e) => {
@@ -600,7 +605,7 @@ export default function WhatsappInbox() {
 								<MessageCircle className="h-8 w-8 opacity-40" />
 								{busqueda.trim()
 									? "No hay conversaciones con esa búsqueda."
-									: lectura || (enVentas && bandeja === "campanas" && campana)
+									: lectura || (bandeja === "campanas" && campana)
 										? "No hay conversaciones con estos filtros."
 										: filtrarMias
 										? "Ninguna de tus leads tiene conversación todavía."
