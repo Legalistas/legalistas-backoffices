@@ -18,6 +18,8 @@ export interface NavItem {
 	path?: string;
 	subItems?: SubNavItem[];
 	roles?: string[];
+	/** Solo estas personas (ids de usuario), además del rol. Ej. Caja Agustín privada. */
+	userIds?: readonly number[];
 }
 
 export interface MenuSection {

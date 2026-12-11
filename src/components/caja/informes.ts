@@ -20,6 +20,7 @@ import {
 	esCambio,
 	esCompraDeDolares,
 	finDeMes,
+	ambitoCaja,
 	formatARS,
 	formatFecha,
 	formatUSD,
@@ -248,7 +249,8 @@ export async function exportarInformeCaja(
 		...(resumen ? [tablaPorMes(resumen), tablaPorRubro(resumen)] : []),
 		tablaMovimientos(movimientos.data, movimientos.totales, true),
 	];
-	const archivo = `Informe de Caja ${nombre}`;
+	const titulo = ambitoCaja() === "PRIVADA" ? "Caja Agustín privada" : "Informe de Caja";
+	const archivo = `${titulo} ${nombre}`;
 
 	if (formato === "xlsx") {
 		await exportarExcel(archivo, [
@@ -316,7 +318,7 @@ export async function exportarInformeCaja(
 		{ etiqueta: "Diferencia", valor: formatARS(diferencia), negativo: diferencia < 0 },
 	];
 	await exportarPdf(archivo, {
-		titulo: "Informe de Caja",
+		titulo,
 		subtitulo: `Período: ${nombre}${resumen ? ` · Por mes y por rubro: ${windowLabel}` : ""}${hayDolares && mep ? ` · Dólar MEP ${formatARS(mep)}` : ""}`,
 		horizontal: true,
 		resumen: resumenPdf,
