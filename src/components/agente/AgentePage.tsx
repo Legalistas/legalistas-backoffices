@@ -283,7 +283,7 @@ function Vinculos() {
 			<div className="rounded-lg border border-border p-4 space-y-3 max-w-2xl">
 				<p className="text-sm font-semibold">Vincular un número a mano</p>
 				<p className="text-xs text-muted-foreground">
-					Cada uno también lo puede hacer solo desde Mi perfil → Asistente por WhatsApp, con un código
+					Cada uno también lo puede hacer solo desde Configuración → Conexiones → Asistente por WhatsApp, con un código
 					que confirma que el número es suyo.
 				</p>
 				<div className="grid gap-2 sm:grid-cols-2">
