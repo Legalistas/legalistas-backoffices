@@ -4,7 +4,6 @@ import {
   Bell,
   CalendarDays,
   FileText,
-  FlaskConical,
   FolderCog,
   HardDrive,
   Handshake,
@@ -100,7 +99,8 @@ export const CAMPANAS_VENTAS = [...SUPERADMIN, DIRECTORA_AREA_VENTAS, DIRECTORA_
 export const CAMPANAS_LEGALES = [...SUPERADMIN, DIRECTORA_AREA_LEGAL, ASISTENTE_LEGAL];
 export const CAMPANAS = [...new Set([...CAMPANAS_VENTAS, ...CAMPANAS_LEGALES])];
 
-// Pruebas del bot de WhatsApp (/admin/test/bot): todo el equipo menos los
+// Pruebas del bot de WhatsApp (/admin/test/bot): fuera del menú desde el
+// 11/12/2026 (la página sigue andando entrando por la URL). Todo el equipo menos los
 // abogados representantes (Jona, 16/11/2026), igual que /potenciales/simular en
 // el backend. El interruptor solo lo ven quienes editan la configuración
 // "potenciales" (dirección y la directora de Ventas).
@@ -194,13 +194,6 @@ export const MENU_SECTIONS: MenuSection[] = [
         name: "Potenciales",
         path: "/admin/potenciales",
         roles: VENTAS,
-      },
-      {
-        // Interruptor del bot y chat de prueba (sin WhatsApp ni CRM).
-        icon: FlaskConical,
-        name: "Pruebas del bot",
-        path: "/admin/test/bot",
-        roles: PRUEBAS_BOT,
       },
       {
         icon: Users2,
