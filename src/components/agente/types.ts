@@ -89,6 +89,7 @@ export const NOMBRE_HERRAMIENTA: Record<string, string> = {
 	mi_agenda: "Consultó la agenda",
 	buscar_causa: "Buscó una causa",
 	mis_causas: "Consultó sus causas",
+	causas_de_persona: "Miró las causas de alguien",
 	agregar_nota_causa: "Agregó una nota a una causa",
 	decretos_sisfe: "Consultó decretos del SISFE",
 	kpis_gestion: "Consultó KPIs",
