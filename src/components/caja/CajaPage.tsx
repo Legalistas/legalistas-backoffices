@@ -33,7 +33,9 @@ import { cn } from "@/lib/utils";
 import type { Caja, CajaGrupo } from "@/types/caja";
 import {
 	aplanarCajas,
+	type CajaAmbito,
 	cajasOperables,
+	fijarAmbitoCaja,
 	formatARS,
 	formatUSD,
 	MESES,
@@ -203,7 +205,11 @@ function VistaCajas({
 	);
 }
 
-export default function CajaPage() {
+export default function CajaPage({ ambito = "CONTABLE" }: { ambito?: CajaAmbito } = {}) {
+	// Antes que cualquier pedido: todos los paneles usan la API de esta caja.
+	fijarAmbitoCaja(ambito);
+	useEffect(() => () => fijarAmbitoCaja("CONTABLE"), []);
+	const privada = ambito === "PRIVADA";
 	const now = new Date();
 	const [year, setYear] = useState(now.getFullYear());
 	const [month0, setMonth0] = useState(now.getMonth());
@@ -302,11 +308,16 @@ export default function CajaPage() {
 		<div className="space-y-6">
 			<div className="flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 className="text-2xl font-semibold">Caja</h1>
+					<h1 className="flex items-center gap-2 text-2xl font-semibold">
+						{privada && <Lock className="h-5 w-5 text-muted-foreground" />}
+						{privada ? "Caja Agustín privada" : "Caja"}
+					</h1>
 					<p className="text-sm text-muted-foreground">
-						{esAdmin
-							? "Cajas, transferencias y Caja General."
-							: "Tu caja: saldo, movimientos y carga de ingresos y egresos."}
+						{privada
+							? "Finanzas personales: efectivo, dólares y tarjetas. Solo la ven Agustín, Jonatan y Santiago."
+							: esAdmin
+								? "Cajas, transferencias y Caja General."
+								: "Tu caja: saldo, movimientos y carga de ingresos y egresos."}
 					</p>
 				</div>
 				<div className="flex flex-wrap items-center gap-2">
@@ -367,7 +378,7 @@ export default function CajaPage() {
 			{esAdmin && general && (
 				<div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
 					<Kpi
-						titulo="Caja General"
+						titulo={privada ? "Total" : "Caja General"}
 						valor={general.saldo + dolaresEnPesos}
 						icon={Landmark}
 						color="border-l-primary"
@@ -398,14 +409,17 @@ export default function CajaPage() {
 				<Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
 					<TabsList>
 						<TabsTrigger value="PRINCIPAL">{CAJA_GRUPO_LABEL.PRINCIPAL}</TabsTrigger>
-						<TabsTrigger value="MONOTRIBUTO">{CAJA_GRUPO_LABEL.MONOTRIBUTO}</TabsTrigger>
-						<TabsTrigger value="GENERAL">Caja General</TabsTrigger>
-						<TabsTrigger value="PROYECCION">Proyección</TabsTrigger>
+						{/* La privada no tiene monotributos ni proyección (es de Gastos e Ingresos). */}
+						{!privada && (
+							<TabsTrigger value="MONOTRIBUTO">{CAJA_GRUPO_LABEL.MONOTRIBUTO}</TabsTrigger>
+						)}
+						<TabsTrigger value="GENERAL">{privada ? "Resumen" : "Caja General"}</TabsTrigger>
+						{!privada && <TabsTrigger value="PROYECCION">Proyección</TabsTrigger>}
 						<TabsTrigger value="TARJETAS">Tarjetas</TabsTrigger>
-						<TabsTrigger value="RUBROS">Rubros</TabsTrigger>
+						<TabsTrigger value="RUBROS">{privada ? "Categorías" : "Rubros"}</TabsTrigger>
 					</TabsList>
 
-					{(["PRINCIPAL", "MONOTRIBUTO"] as const).map((g) => (
+					{(privada ? (["PRINCIPAL"] as const) : (["PRINCIPAL", "MONOTRIBUTO"] as const)).map((g) => (
 						<TabsContent key={g} value={g} className="mt-4 space-y-4">
 							{g === "MONOTRIBUTO" && (
 								<div className="flex justify-end">
@@ -453,9 +467,11 @@ export default function CajaPage() {
 						/>
 					</TabsContent>
 
-					<TabsContent value="PROYECCION" className="mt-4">
-						<ProyeccionPanel anio={year} token={token} version={version} />
-					</TabsContent>
+					{!privada && (
+						<TabsContent value="PROYECCION" className="mt-4">
+							<ProyeccionPanel anio={year} token={token} version={version} />
+						</TabsContent>
+					)}
 
 					<TabsContent value="TARJETAS" className="mt-4">
 						<TarjetasPanel token={token} version={version} onChanged={refrescar} />
@@ -505,6 +521,7 @@ export default function CajaPage() {
 						cajas={operables}
 						onSaved={refrescar}
 					/>
+					{!privada && (
 					<NuevaCajaMonotributoDialog
 						open={monoOpen}
 						onOpenChange={setMonoOpen}
@@ -514,6 +531,7 @@ export default function CajaPage() {
 							.filter((id): id is number => id !== null)}
 						onSaved={refrescar}
 					/>
+					)}
 				</>
 			)}
 		</div>

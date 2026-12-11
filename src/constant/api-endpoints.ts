@@ -706,6 +706,8 @@ export const POSTS_AI_INTERNAL_LINKS_ENDPOINT = `${API_BASE_URL}/posts/ai/sugges
 // CAJA CONTABLE — módulo /caja (cajas, movimientos, transferencias, rubros)
 // ============================================================================
 export const CAJA_ENDPOINT = `${API_BASE_URL}/caja`;
+/** Caja Agustín privada: mismas rutas que /caja, con sus propias cajas, rubros y tarjetas. */
+export const CAJA_PRIVADA_ENDPOINT = `${API_BASE_URL}/caja-privada`;
 
 // Workspace: gestión de trabajo tipo Asana (equipos, proyectos, tableros y tareas).
 export const WORKSPACE_ENDPOINT = `${API_BASE_URL}/workspace`;

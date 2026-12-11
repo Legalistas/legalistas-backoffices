@@ -40,7 +40,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { exportarExcel, exportarPdf, type TablaInforme } from "@/lib/exportar";
 import { cn } from "@/lib/utils";
 import type { Tarjeta, TarjetaCompra, TarjetaDetalle, TarjetaResumen } from "@/types/caja";
-import { cajaFetch, formatARS, formatFecha } from "./api";
+import { ambitoCaja, cajaFetch, formatARS, formatFecha } from "./api";
 import { nombreResumen } from "./cuotas";
 import NuevaCompraDialog from "./NuevaCompraDialog";
 import PagarResumenDialog from "./PagarResumenDialog";
@@ -100,8 +100,9 @@ function AnularCompraDialog({
 				<DialogHeader>
 					<DialogTitle>Anular compra</DialogTitle>
 					<DialogDescription>
-						Sus cuotas salen de los resúmenes y de Gastos e Ingresos. Queda en el historial como
-						anulada.
+						Sus cuotas salen de los resúmenes
+						{ambitoCaja() === "CONTABLE" && " y de Gastos e Ingresos"}. Queda en el historial
+						como anulada.
 					</DialogDescription>
 				</DialogHeader>
 				{compra && (
@@ -275,8 +276,9 @@ export default function TarjetasPanel({
 		<div className="space-y-6">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<p className="text-sm text-muted-foreground">
-					Las compras en cuotas se proyectan mes a mes en Gastos e Ingresos. Al pagar el resumen
-					desde una caja, sus cuotas quedan pagas.
+					{ambitoCaja() === "PRIVADA"
+						? "Las compras en cuotas caen mes a mes en el resumen de cada tarjeta. Al pagar el resumen desde una caja, sus cuotas quedan pagas."
+						: "Las compras en cuotas se proyectan mes a mes en Gastos e Ingresos. Al pagar el resumen desde una caja, sus cuotas quedan pagas."}
 				</p>
 				<div className="flex gap-2">
 					<Button

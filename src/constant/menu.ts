@@ -11,6 +11,7 @@ import {
   Landmark,
   LayoutDashboard,
   ListChecks,
+  Lock,
   Megaphone,
   MessageCircle,
   MessageSquare,
@@ -28,7 +29,7 @@ import {
   Wallet,
   Wrench,
 } from "lucide-react";
-import { CAJA_ADMIN_ROLES } from "@/constant/caja";
+import { CAJA_ADMIN_ROLES, CAJA_PRIVADA_USER_IDS } from "@/constant/caja";
 import { RRHH_REPORTE_ROLES, TEAM_ACCESS_ROLES } from "@/constant/rrhh";
 import { ESCRITOS_ROLES } from "@/constant/escritos";
 import { Role } from "@/constant/user";
@@ -311,6 +312,13 @@ export const MENU_SECTIONS: MenuSection[] = [
         name: "Caja Contable",
         path: "/admin/caja",
         roles: CAJA_ADMIN_ROLES,
+      },
+      {
+        // Finanzas personales de Agustín: solo él, Jonatan y Santiago (no por rol).
+        icon: Lock,
+        name: "Caja Agustín privada",
+        path: "/admin/caja-privada",
+        userIds: CAJA_PRIVADA_USER_IDS,
       },
       {
         // Aportes of Agustín's and Julieta's closings, by Caja Forense / Caja de Abogados.

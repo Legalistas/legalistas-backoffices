@@ -56,17 +56,19 @@ function useMenu(demo = false) {
 		},
 		[userRole, demo, area],
 	);
+	const userId = Number(session?.user?.id);
 	return useMemo(
 		() =>
 			MENU_SECTIONS.filter((s) => hasAccess(s.roles))
 				.map((s) => ({
 					...s,
 					items: s.items
-						.filter((i) => hasAccess(i.roles))
+						// userIds: ítems solo para personas puntuales (Caja Agustín privada), también en la demo.
+						.filter((i) => hasAccess(i.roles) && (!i.userIds || i.userIds.includes(userId)))
 						.map((i) => ({ ...i, subItems: i.subItems?.filter((si) => hasAccess(si.roles)) })),
 				}))
 				.filter((s) => s.items.length > 0),
-		[hasAccess],
+		[hasAccess, userId],
 	);
 }
 

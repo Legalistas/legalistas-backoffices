@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { CAJA_ENDPOINT } from "@/constant/api-endpoints";
+import { CAJA_ENDPOINT, CAJA_PRIVADA_ENDPOINT } from "@/constant/api-endpoints";
 import type { Caja, CajaMoneda, CajaMovimiento, CajaMovimientosResponse } from "@/types/caja";
 
 export class CajaApiError extends Error {
@@ -11,13 +11,28 @@ export class CajaApiError extends Error {
 	}
 }
 
-/** fetch contra /caja con el token de la sesión. Tira CajaApiError con el mensaje del backend. */
+export type CajaAmbito = "CONTABLE" | "PRIVADA";
+
+/**
+ * Qué caja está abierta: la Contable (/caja) o la Caja Agustín privada
+ * (/caja-privada). Lo fija CajaPage al montarse, así todos sus paneles y
+ * diálogos usan la misma API sin pasarla por props. Solo hay una pantalla de
+ * Caja a la vez; el backend igual valida quién entra a cada una.
+ */
+let ambitoActual: CajaAmbito = "CONTABLE";
+export const fijarAmbitoCaja = (ambito: CajaAmbito) => {
+	ambitoActual = ambito;
+};
+export const ambitoCaja = () => ambitoActual;
+
+/** fetch contra la caja abierta con el token de la sesión. Tira CajaApiError con el mensaje del backend. */
 export async function cajaFetch<T>(
 	path: string,
 	token: string | undefined,
 	init: { method?: string; json?: unknown } = {},
 ): Promise<T> {
-	const res = await fetch(`${CAJA_ENDPOINT}${path}`, {
+	const base = ambitoActual === "PRIVADA" ? CAJA_PRIVADA_ENDPOINT : CAJA_ENDPOINT;
+	const res = await fetch(`${base}${path}`, {
 		method: init.method ?? "GET",
 		headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
 		body: init.json !== undefined ? JSON.stringify(init.json) : undefined,

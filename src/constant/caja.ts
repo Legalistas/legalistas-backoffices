@@ -21,6 +21,12 @@ export const CAJA_ADMIN_ROLES: string[] = [
 	Role.AUDITOR_INTERNO,
 ];
 
+/**
+ * Caja Agustín privada: solo Agustín (2), Jonatan (562) y Santiago (1947).
+ * Espejo de CAJA_PRIVADA_USER_IDS del backend (caja/access.ts), que es el que bloquea.
+ */
+export const CAJA_PRIVADA_USER_IDS: readonly number[] = [2, 562, 1947];
+
 export const CAJA_GRUPO_LABEL = {
 	PRINCIPAL: "Cajas",
 	MONOTRIBUTO: "Monotributos",

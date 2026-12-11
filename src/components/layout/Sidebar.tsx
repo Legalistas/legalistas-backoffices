@@ -64,14 +64,18 @@ export default function LayoutSidebar() {
 		[userRole],
 	);
 
+	const userId = Number(session?.user?.id);
 	const filteredSections = useMemo(() => {
 		return MENU_SECTIONS.filter((section) => hasAccess(section.roles))
 			.map((section) => ({
 				...section,
-				items: section.items.filter((item) => hasAccess(item.roles)),
+				items: section.items.filter(
+					(item) =>
+						hasAccess(item.roles) && (!item.userIds || item.userIds.includes(userId)),
+				),
 			}))
 			.filter((section) => section.items.length > 0);
-	}, [hasAccess]);
+	}, [hasAccess, userId]);
 
 	const isActive = useCallback(
 		(path: string) => path === pathname,
