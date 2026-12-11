@@ -97,6 +97,7 @@ export const NOMBRE_HERRAMIENTA: Record<string, string> = {
 	agregar_nota_causa: "Agregó una nota a una causa",
 	decretos_sisfe: "Consultó decretos del SISFE",
 	kpis_gestion: "Consultó KPIs",
+	consulta_gestion: "Consulta de gestión",
 };
 
 export const MODO_LABEL: Record<ModoAgente, string> = {
