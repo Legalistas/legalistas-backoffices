@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { type Campana, type Destinatario, type Resumen, useWhatsappApi } from "./agendas-api";
+import { type Campana, type Destinatario, type Resumen, useWhatsappApi, type AreaCampanas } from "./agendas-api";
 import { motivoTwilio } from "./twilio-errores";
 
 // Sent campaigns and, per recipient, whether it went out, arrived and was read
@@ -59,9 +59,11 @@ function Cifras({ r }: { r: Resumen }) {
 }
 
 export default function CampanasPanel({
+	area,
 	abierta,
 	onAbrir,
 }: {
+	area: AreaCampanas;
 	/** Campaign shown in detail (e.g. the one just launched). */
 	abierta: number | null;
 	onAbrir: (id: number | null) => void;
@@ -72,13 +74,13 @@ export default function CampanasPanel({
 
 	const cargar = useCallback(async () => {
 		const [lista, uno] = await Promise.all([
-			api<Campana[]>("/campanas"),
+			api<Campana[]>(`/campanas?area=${area}`),
 			abierta ? api<Campana & { destinatarios: Destinatario[] }>(`/campanas/${abierta}`) : Promise.resolve(null),
 		]);
 		setCampanas(lista);
 		setDetalle(uno);
 		return lista.some((c) => c.estado === "ENVIANDO") || uno?.estado === "ENVIANDO";
-	}, [api, abierta]);
+	}, [api, area, abierta]);
 
 	useEffect(() => {
 		if (!listo) return;

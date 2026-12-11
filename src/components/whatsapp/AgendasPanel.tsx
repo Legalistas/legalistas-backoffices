@@ -21,7 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/hooks/useConfirm";
 import { cn } from "@/lib/utils";
-import { type Agenda, type Contacto, useWhatsappApi } from "./agendas-api";
+import { type Agenda, type Contacto, useWhatsappApi, type AreaCampanas } from "./agendas-api";
 import CampanaDialog from "./CampanaDialog";
 
 // Agendas of WhatsApp: the main one has every contact; the others are groups
@@ -30,7 +30,13 @@ import CampanaDialog from "./CampanaDialog";
 /** null = the main agenda. */
 type Seleccion = number | null;
 
-export default function AgendasPanel({ onCampanaLanzada }: { onCampanaLanzada: (id: number) => void }) {
+export default function AgendasPanel({
+	area,
+	onCampanaLanzada,
+}: {
+	area: AreaCampanas;
+	onCampanaLanzada: (id: number) => void;
+}) {
 	const { api, listo } = useWhatsappApi();
 	const { confirm, ConfirmationDialog } = useConfirm();
 	const [agendas, setAgendas] = useState<Agenda[]>([]);
@@ -48,17 +54,17 @@ export default function AgendasPanel({ onCampanaLanzada }: { onCampanaLanzada: (
 	const [campanaAbierta, setCampanaAbierta] = useState(false);
 
 	const cargarAgendas = useCallback(async () => {
-		const r = await api<{ principal: { contactos: number }; agendas: Agenda[] }>("/agendas");
+		const r = await api<{ principal: { contactos: number }; agendas: Agenda[] }>(`/agendas?area=${area}`);
 		setAgendas(r.agendas);
 		setTotalPrincipal(r.principal.contactos);
-	}, [api]);
+	}, [api, area]);
 
 	const cargarContactos = useCallback(async () => {
-		const params = new URLSearchParams();
+		const params = new URLSearchParams({ area });
 		if (actual) params.set("agendaId", String(actual));
 		if (busqueda.trim()) params.set("q", busqueda.trim());
 		setContactos(await api<Contacto[]>(`/agenda/contactos?${params}`));
-	}, [api, actual, busqueda]);
+	}, [api, area, actual, busqueda]);
 
 	const recargar = useCallback(() => Promise.all([cargarAgendas(), cargarContactos()]), [cargarAgendas, cargarContactos]);
 
@@ -95,7 +101,7 @@ export default function AgendasPanel({ onCampanaLanzada }: { onCampanaLanzada: (
 		correr(async () => {
 			const a = await api<{ id: number }>("/agendas", {
 				method: "POST",
-				body: JSON.stringify({ nombre: nuevaAgenda.trim() }),
+				body: JSON.stringify({ nombre: nuevaAgenda.trim(), area }),
 			});
 			setNuevaAgenda("");
 			setActual(a.id);
@@ -120,7 +126,7 @@ export default function AgendasPanel({ onCampanaLanzada }: { onCampanaLanzada: (
 		try {
 			const r = await api<{ nuevos: number; yaEstaban: number; invalidos: string[] }>("/agenda/contactos", {
 				method: "POST",
-				body: JSON.stringify({ lista, agendaId: actual }),
+				body: JSON.stringify({ lista, agendaId: actual, area }),
 			});
 			toast.success(
 				`${r.nuevos} contacto${r.nuevos === 1 ? "" : "s"} nuevo${r.nuevos === 1 ? "" : "s"}` +
@@ -432,6 +438,7 @@ export default function AgendasPanel({ onCampanaLanzada }: { onCampanaLanzada: (
 			</Dialog>
 
 			<CampanaDialog
+				area={area}
 				open={campanaAbierta}
 				onOpenChange={setCampanaAbierta}
 				agenda={{

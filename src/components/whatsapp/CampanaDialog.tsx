@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useConfirm } from "@/hooks/useConfirm";
-import { type Contacto, useWhatsappApi } from "./agendas-api";
+import { type Contacto, useWhatsappApi, type AreaCampanas } from "./agendas-api";
 
 // "Enviar campaña": an approved template to every contact of an agenda. Each
 // {{n}} of the template can mix fixed text with {nombre} and {vendedor}.
@@ -43,15 +43,17 @@ const nombreVendedor = (nombre: string | null) => {
 };
 
 export default function CampanaDialog({
+	area,
 	open,
 	onOpenChange,
 	agenda,
 	ejemplo,
 	onLanzada,
 }: {
+	area: AreaCampanas;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	/** null id = the main agenda. */
+	/** null id = the main agenda (of the area). */
 	agenda: { id: number | null; nombre: string; contactos: number };
 	/** First contact of the agenda, for the preview. */
 	ejemplo: Contacto | null;
@@ -105,7 +107,7 @@ export default function CampanaDialog({
 		try {
 			const r = await api<{ id: number; destinatarios: number }>("/campanas", {
 				method: "POST",
-				body: JSON.stringify({ nombre: nombre.trim(), agendaId: agenda.id, contentSid: elegida.sid, variables: valores }),
+				body: JSON.stringify({ nombre: nombre.trim(), agendaId: agenda.id, contentSid: elegida.sid, variables: valores, area }),
 			});
 			toast.success(`Campaña en marcha: ${r.destinatarios} mensajes`);
 			onOpenChange(false);

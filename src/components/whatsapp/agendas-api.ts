@@ -7,6 +7,9 @@ import { WHATSAPP_ENDPOINT } from "@/constant/api-endpoints";
 // Agendas and campaigns of WhatsApp: shared API call and types
 // (backend modules/whatsapp/agendas.routes.ts).
 
+/** Each area has its own contacts, agendas and campaigns (backend `area`). */
+export type AreaCampanas = "ventas" | "legales";
+
 export interface Contacto {
 	id: number;
 	nombre: string;
