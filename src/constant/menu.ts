@@ -15,7 +15,6 @@ import {
   MessageCircle,
   MessageSquare,
   Pencil,
-  PieChart,
   Receipt,
   Scale,
   Send,
@@ -25,11 +24,10 @@ import {
   User,
   Users2,
   Vault,
-  Wallet,
   Wrench,
 } from "lucide-react";
 import { CAJA_ADMIN_ROLES, CAJA_PRIVADA_USER_IDS } from "@/constant/caja";
-import { RRHH_REPORTE_ROLES, TEAM_ACCESS_ROLES } from "@/constant/rrhh";
+import { TEAM_ACCESS_ROLES } from "@/constant/rrhh";
 import { ESCRITOS_ROLES } from "@/constant/escritos";
 import { Role } from "@/constant/user";
 import type { MenuSection, NavItem } from "@/types/navigation";
@@ -125,10 +123,6 @@ export const CONTENIDO_APP = [
   COORDINADOR_LEGAL,
   DIRECTORA_AREA_VENTAS,
 ];
-
-// Equipo y Reporte RR.HH.: solo dirección (admin, CEO, Sistemas y director
-// contable). Espejo de RRHH_REPORTE_ROLES del backend.
-const RRHH_REPORTS_ACCESS = RRHH_REPORTE_ROLES;
 
 // ── Menú agrupado por área funcional ───────────────────────────────
 // El orden de las secciones y de los items dentro de cada sección es el orden
@@ -334,6 +328,8 @@ export const MENU_SECTIONS: MenuSection[] = [
       // Fuera del menú desde el 05/10/2026 (las pantallas siguen, sin
       // enlace): "Reclutamiento" (/admin/rrhh/recruitment) y "Abogados SRT"
       // (/admin/lawyers). "Representantes" volvió el 13/11/2026 con el ranking de cierres.
+      // "Panel RR.HH." (/admin/rrhh/panel) y "Reportes RRHH" (/admin/rrhh/reports)
+      // salieron del menú el 11/12/2026; las pantallas siguen, sin enlace.
       {
         icon: Trophy,
         name: "Representantes",
@@ -346,18 +342,6 @@ export const MENU_SECTIONS: MenuSection[] = [
         name: "Equipo",
         path: "/admin/teams",
         roles: TEAM_ACCESS_ROLES,
-      },
-      {
-        icon: Wallet,
-        name: "Panel RR.HH.",
-        path: "/admin/rrhh/panel",
-        roles: RRHH_REPORTS_ACCESS,
-      },
-      {
-        icon: PieChart,
-        name: "Reportes RRHH",
-        path: "/admin/rrhh/reports",
-        roles: RRHH_REPORTS_ACCESS,
       },
     ],
   },
