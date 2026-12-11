@@ -12,6 +12,7 @@ import {
 } from "@/constant/api-endpoints";
 import { getExpedienteLabel } from "@/lib/expediente-label";
 import type { SrtFormListItem } from "@/types/srt";
+import { descargarUrl, guardarBlob } from "@/lib/descargar";
 
 interface SrtFormsHistoryProps {
 	caseId: string | number;
@@ -57,8 +58,8 @@ export default function SrtFormsHistory({ caseId }: SrtFormsHistoryProps) {
 		if (!token) return;
 		setDownloadingId(formId);
 		try {
-			// Pedimos JSON con el URL firmado en vez de un redirect para
-			// abrir en nueva pestaña sin pasar por el fetch con auth.
+			// Pedimos JSON con el URL firmado (ya viene como descarga) en vez de
+			// un redirect: baja el PDF sin abrir una pestaña.
 			const res = await fetch(
 				`${CASE_SRT_FORM_DOWNLOAD_ENDPOINT(caseIdNum, formId)}?url=1`,
 				{ headers: { Authorization: `Bearer ${token}` } },
@@ -66,7 +67,7 @@ export default function SrtFormsHistory({ caseId }: SrtFormsHistoryProps) {
 			if (res.ok) {
 				const data = await res.json().catch(() => null);
 				if (data?.url) {
-					window.open(data.url, "_blank");
+					descargarUrl(data.url);
 					return;
 				}
 			}
@@ -76,9 +77,7 @@ export default function SrtFormsHistory({ caseId }: SrtFormsHistoryProps) {
 				{ headers: { Authorization: `Bearer ${token}` } },
 			);
 			if (!blobRes.ok) throw new Error("Error al descargar");
-			const blob = await blobRes.blob();
-			const url = URL.createObjectURL(blob);
-			window.open(url, "_blank");
+			guardarBlob(await blobRes.blob(), `formulario_srt_${formId}.pdf`);
 		} catch (err) {
 			toast.error((err as Error).message);
 		} finally {

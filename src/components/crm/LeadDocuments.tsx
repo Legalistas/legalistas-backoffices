@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/table";
 import AddDocumentButton from "./AddDocumentButton";
 import GenerarDocumentoSrt, { ANULADO } from "./GenerarDocumentoSrt";
+import { descargarBlob, descargarUrl } from "@/lib/descargar";
 
 interface LeadDocumentsProps {
 	lead: Lead;
@@ -89,8 +90,9 @@ export default function LeadDocuments({
 		});
 	};
 
-	// Descargar un documento. Los nuevos están en MinIO (carpeta del cliente en
-	// 00_CRM/…) y se abren con una URL firmada; los viejos, del disco del server.
+	// Descargar un documento sin abrir una pestaña. Los nuevos están en MinIO
+	// (carpeta del cliente en 00_CRM/…): URL firmada como descarga; los viejos,
+	// del disco del server, se bajan como blob.
 	const handleDownload = async (docItem: any) => {
 		try {
 			if (!docItem.filePath && !docItem.objectKey) {
@@ -98,16 +100,18 @@ export default function LeadDocuments({
 				return;
 			}
 
-			let fileUrl = `${BASE_URL}/${docItem.filePath}`;
+			const headers = { Authorization: `Bearer ${session?.user?.accessToken}` };
 			if (docItem.objectKey) {
-				const res = await fetch(LEADS_DOCUMENT_URL_ENDPOINT(Number(lead.id), docItem.id), {
-					headers: { Authorization: `Bearer ${session?.user?.accessToken}` },
+				const res = await fetch(`${LEADS_DOCUMENT_URL_ENDPOINT(Number(lead.id), docItem.id)}?descargar=1`, {
+					headers,
 				});
 				if (!res.ok) throw new Error("No se pudo obtener el documento");
-				fileUrl = ((await res.json()) as { url: string }).url;
+				descargarUrl(((await res.json()) as { url: string }).url, docItem.fileName);
+				return;
 			}
 
-			window.open(fileUrl, "_blank", "noopener,noreferrer");
+			const nombre = docItem.fileName || String(docItem.filePath).split("/").pop() || "documento";
+			await descargarBlob(`${BASE_URL}/${docItem.filePath}`, nombre, { headers });
 		} catch (error) {
 			console.error("Error al descargar:", error);
 			toast.error("Error al descargar el documento");

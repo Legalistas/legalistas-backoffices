@@ -18,6 +18,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { BASE_URL } from "@/constant/api-endpoints";
 import type { CasesDocuments } from "@/types/cases";
+import { descargarUrl } from "@/lib/descargar";
 
 interface CasesDocumentsProps {
 	documents: CasesDocuments[];
@@ -187,11 +188,8 @@ export default function CaseDocuments({
 
 			if (docItem.filePath) {
 				const fileUrl = `${BASE_URL}/${docItem.filePath}`;
-				const newWindow = window.open(fileUrl, "_blank");
-				if (newWindow) {
-					newWindow.focus();
-					toast.info("Archivo abierto en nueva pestaña");
-				}
+				// Last resort, without a new tab: the link with `download`.
+				descargarUrl(fileUrl, docItem.fileName ?? undefined);
 			}
 		}
 	};

@@ -35,6 +35,7 @@ import {
 } from "@/constant/api-endpoints";
 import { useConfirm } from "@/hooks/useConfirm";
 import { getExpedienteLabel } from "@/lib/expediente-label";
+import { descargarUrl } from "@/lib/descargar";
 
 // Árbol interno del caso (backend: services/minio-paths.ts):
 //   0_DOCUMENTOS/                          lo que no depende de un expediente
@@ -254,14 +255,15 @@ export default function CaseFilesMinio({
 		setBusyKey(file.key);
 		try {
 			const rel = file.key.slice(data.rootKey.length);
-			const url = `${API_BASE_URL}/cases/${caseId}/minio/object?subpath=${encodeURIComponent(rel)}`;
+			const url = `${API_BASE_URL}/cases/${caseId}/minio/object?subpath=${encodeURIComponent(rel)}&descargar=1`;
 			const res = await fetch(url, { headers: authHeaders });
 			if (!res.ok) {
 				const j = await res.json().catch(() => ({}));
 				throw new Error(j.error || `HTTP ${res.status}`);
 			}
 			const { url: presigned } = (await res.json()) as { url: string };
-			window.open(presigned, "_blank", "noopener,noreferrer");
+			// Signed as a download: saves the file without opening a tab.
+			descargarUrl(presigned, file.name);
 		} catch (e) {
 			toast.error(`Error: ${(e as Error).message}`);
 		} finally {
