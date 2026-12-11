@@ -2,9 +2,9 @@
 
 import { useSession } from "next-auth/react";
 import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { io } from "socket.io-client";
 import { useRolePermissions } from "@/hooks/useRolePermissions";
 import { cn } from "@/lib/utils";
+import { useConfigCelebraciones, useEventoCelebraciones } from "./global";
 
 // Christmas decoration (04/12/2026): string of lights on top, light snow, a
 // little tree on success toasts and, every 5 minutes, Krampus and Santa meeting
@@ -53,21 +53,30 @@ function usePreferencia(nombre: string) {
 	return { encendido: guardado && !bloqueado, bloqueado, setEncendido };
 }
 
-/** Lights, snow, the toast tree and the Grinch (Dec 1 to Jan 6). */
+// `apagadoParaTodos`: Jonatan turned it off for everyone (global switch, above
+// each person's own). `activo`: on for this person and not off for everyone.
+
+/** Lights, snow and the toast tree (Dec 1 to Jan 6). */
 export function useNavidad() {
 	const p = usePreferencia("adorno-navidad");
-	return { ...p, visible: p.encendido && enTemporada() };
+	const global = useConfigCelebraciones();
+	const activo = p.encendido && global.navidad;
+	return { ...p, apagadoParaTodos: !global.navidad, activo, visible: activo && enTemporada() };
 }
 
 /** Krampus vs. Papá Noel, on top of the Christmas decoration. */
 export function useEncuentro() {
-	return usePreferencia("adorno-encuentro");
+	const p = usePreferencia("adorno-encuentro");
+	const global = useConfigCelebraciones();
+	return { ...p, apagadoParaTodos: !global.encuentro, activo: p.encendido && global.encuentro };
 }
 
 /** Fireworks for the New Year (Dec 31 to Jan 13). */
 export function useAnioNuevo() {
 	const p = usePreferencia("adorno-anio-nuevo");
-	return { ...p, visible: p.encendido && enAnioNuevo() };
+	const global = useConfigCelebraciones();
+	const activo = p.encendido && global.anioNuevo;
+	return { ...p, apagadoParaTodos: !global.anioNuevo, activo, visible: activo && enAnioNuevo() };
 }
 
 /** "Ver ahora" in Apariencia: plays it only on this screen. */
@@ -86,6 +95,7 @@ const COPOS = Array.from({ length: 18 }, (_, i) => ({
 }));
 
 export function AdornoNavidad({ encuentro }: { encuentro: boolean }) {
+	const global = useConfigCelebraciones();
 	// Krampus, Santa and the Grinch are for the internal team only; representatives (external
 	// lawyers) just get the lights and the snow.
 	const { isLawyer: esRepresentante } = useRolePermissions();
@@ -131,7 +141,7 @@ export function AdornoNavidad({ encuentro }: { encuentro: boolean }) {
 			{!esRepresentante && (
 				<>
 					{encuentro && <Encuentro />}
-					<Grinch />
+					{global.grinch && <Grinch />}
 				</>
 			)}
 		</>
@@ -159,26 +169,13 @@ const nuevaAparicion = () => ({
 });
 
 function Grinch() {
-	const { data: session } = useSession();
-	const token = session?.user?.accessToken;
 	const [aparicion, setAparicion] = useState<{ n: number; x: number; frase: string } | null>(null);
 	const [asustado, setAsustado] = useState(false);
 	// Also when Jonatan sends him to everyone (Configuración → Apariencia).
-	useEffect(() => {
-		if (!token) return;
-		const socket = io(`${process.env.NEXT_PUBLIC_BACKEND_URL}/celebraciones`, {
-			auth: { token },
-			path: "/socket.io",
-			transports: ["websocket", "polling"],
-		});
-		socket.on("grinch", () => {
-			setAsustado(false);
-			setAparicion(nuevaAparicion());
-		});
-		return () => {
-			socket.disconnect();
-		};
-	}, [token]);
+	useEventoCelebraciones("grinch", () => {
+		setAsustado(false);
+		setAparicion(nuevaAparicion());
+	});
 	useEffect(() => {
 		const salir = () => {
 			setAsustado(false);
@@ -333,27 +330,14 @@ function jinete(el: HTMLElement | null, espejado: boolean) {
 
 /** Krampus' sleigh (goats) and Santa's sleigh (reindeer): they meet, fight and leave together. */
 function Encuentro() {
-	const { data: session } = useSession();
-	const token = session?.user?.accessToken;
 	const [pasada, setPasada] = useState(0);
 	const [globos, setGlobos] = useState<Globos>(GLOBOS_ENTRADA);
 	const [tiros, setTiros] = useState<Tiro[]>([]);
 	const [caidas, setCaidas] = useState<Tiro[]>([]);
 	const krampusRef = useRef<HTMLDivElement>(null);
 	const noelRef = useRef<HTMLDivElement>(null);
-	// Also when someone sends it to everyone (Configuración → Apariencia).
-	useEffect(() => {
-		if (!token) return;
-		const socket = io(`${process.env.NEXT_PUBLIC_BACKEND_URL}/celebraciones`, {
-			auth: { token },
-			path: "/socket.io",
-			transports: ["websocket", "polling"],
-		});
-		socket.on("papa-noel", () => setPasada((n) => n + 1));
-		return () => {
-			socket.disconnect();
-		};
-	}, [token]);
+	// Also when Jonatan sends it to everyone (Configuración → Apariencia).
+	useEventoCelebraciones("papa-noel", () => setPasada((n) => n + 1));
 	// "Ver ahora" in Apariencia.
 	useEffect(() => {
 		const ver = () => setPasada((n) => n + 1);

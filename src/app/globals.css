@@ -811,7 +811,35 @@
 	animation: anio-cartel 8s ease-out 0.4s both;
 }
 
+/* Saludo de fiestas (saludo-fiestas.tsx): ornaments swing, stars twinkle. */
+@keyframes saludo-adorno {
+	0%,
+	100% {
+		transform: rotate(-4deg);
+	}
+	50% {
+		transform: rotate(4deg);
+	}
+}
+.saludo-adorno {
+	animation: saludo-adorno 3s ease-in-out infinite;
+}
+@keyframes saludo-brillo {
+	0%,
+	100% {
+		opacity: 0.25;
+	}
+	50% {
+		opacity: 0.8;
+	}
+}
+.saludo-brillo {
+	animation: saludo-brillo 2.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+	.saludo-adorno,
+	.saludo-brillo,
 	.navidad-foco,
 	.navidad-exito svg,
 	.navidad-estrella {

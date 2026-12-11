@@ -5,6 +5,7 @@ import {
 	Clock,
 	Eye,
 	EyeOff,
+	Gift,
 	KeyRound,
 	Laptop,
 	Link2,
@@ -41,7 +42,13 @@ import {
 	USER_PROFILE_ENDPOINT,
 } from "@/constant/api-endpoints";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+	type ConfigCelebraciones,
+	guardarConfigCelebraciones,
+	useConfigCelebraciones,
+} from "@/components/celebrations/global";
 import { useAnioNuevo, useEncuentro, useNavidad, verAhora } from "@/components/celebrations/navidad";
+import { verSaludo } from "@/components/celebrations/saludo-fiestas";
 import { useConfirm } from "@/hooks/useConfirm";
 import { apiErrorMessage } from "@/lib/api-error";
 import AgenteWhatsappSection from "@/components/agente/AgenteWhatsappSection";
@@ -86,6 +93,19 @@ export default function ProfileContent() {
 	const navidad = useNavidad();
 	const encuentro = useEncuentro();
 	const anioNuevo = useAnioNuevo();
+	const configGlobal = useConfigCelebraciones();
+	const [guardandoGlobal, setGuardandoGlobal] = useState<keyof ConfigCelebraciones | null>(null);
+	const cambiarGlobal = async (clave: keyof ConfigCelebraciones, valor: boolean) => {
+		setGuardandoGlobal(clave);
+		try {
+			await guardarConfigCelebraciones(session?.user?.accessToken, { [clave]: valor });
+			toast.success(valor ? "Prendido para todos" : "Apagado para todos");
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : "No se pudo guardar");
+		} finally {
+			setGuardandoGlobal(null);
+		}
+	};
 	const [enviandoPapaNoel, setEnviandoPapaNoel] = useState<string | null>(null);
 	const [isLoading, setIsLoading] = useState(false);
 
@@ -593,6 +613,61 @@ export default function ProfileContent() {
 								<p className="text-sm text-muted-foreground mt-1">Cómo se ve el sistema para vos.</p>
 							</div>
 
+							<div className="flex items-center justify-between gap-4 p-3 rounded-lg hover:bg-muted/50 transition-colors">
+								<div className="flex items-center gap-3">
+									<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted">
+										<Gift className="h-4 w-4 text-muted-foreground" />
+									</div>
+									<div>
+										<p className="text-sm font-medium text-foreground">Saludo de fiestas</p>
+										<p className="text-xs text-muted-foreground">El mensaje de Legalistas por las fiestas.</p>
+									</div>
+								</div>
+								<Button variant="outline" size="sm" className="shrink-0" onClick={verSaludo}>
+									Ver saludo
+								</Button>
+							</div>
+
+							{/* Solo Jonatan (562): apagar cada efecto para todos (por encima del switch de cada uno). */}
+							{Number(session?.user?.id) === 562 && (
+								<div className="space-y-1 rounded-lg border border-dashed border-border p-3">
+									<p className="text-sm font-semibold text-foreground">Para todos</p>
+									<p className="pb-1 text-xs text-muted-foreground">
+										Apagado acá, no lo ve nadie aunque lo tenga prendido. Se aplica al momento en todas las
+										pantallas. Agustín no ve los efectos igual.
+									</p>
+									{(
+										[
+											["navidad", "Decoración navideña", "Luces, nieve y arbolito"],
+											["encuentro", "Krampus vs. Papá Noel", "El encuentro en el medio de la pantalla"],
+											["grinch", "Grinch", "Asoma desde abajo"],
+											["anioNuevo", "Año nuevo", "Fuegos artificiales y cartel"],
+											["saludo", "Saludo de fiestas", "El modal para el equipo y los representantes (también Agustín)"],
+										] as [keyof ConfigCelebraciones, string, string][]
+									).map(([clave, titulo, desc]) => (
+										<label
+											key={clave}
+											htmlFor={`global-${clave}`}
+											className="flex cursor-pointer items-center justify-between gap-4 rounded-md px-2 py-2 hover:bg-muted/50"
+										>
+											<div>
+												<p className="text-sm font-medium text-foreground">{titulo}</p>
+												<p className="text-xs text-muted-foreground">{desc}</p>
+											</div>
+											<div className="flex items-center gap-2">
+												{guardandoGlobal === clave && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+												<Switch
+													id={`global-${clave}`}
+													checked={configGlobal[clave]}
+													disabled={guardandoGlobal !== null}
+													onCheckedChange={(v) => cambiarGlobal(clave, v)}
+												/>
+											</div>
+										</label>
+									))}
+								</div>
+							)}
+
 							{navidad.bloqueado ? (
 								<div className="bg-muted/50 rounded-lg p-4">
 									<p className="text-xs text-muted-foreground">
@@ -616,7 +691,7 @@ export default function ProfileContent() {
 											desc: "Cada tanto se encuentran en el medio de la pantalla y se tiran regalos y carbón. Va con la decoración navideña.",
 											pref: encuentro,
 											ver: "encuentro" as const,
-											puedeVer: navidad.visible && encuentro.encendido,
+											puedeVer: navidad.visible && encuentro.activo,
 											motivo: "Prendé la decoración navideña y este switch para verlo",
 										},
 										{
@@ -626,7 +701,7 @@ export default function ProfileContent() {
 											desc: "Fuegos artificiales y el cartel de feliz año nuevo. Del 31 de diciembre al 13 de enero.",
 											pref: anioNuevo,
 											ver: "fuegos" as const,
-											puedeVer: anioNuevo.encendido,
+											puedeVer: anioNuevo.activo,
 											motivo: "Prendé este switch para verlo",
 										},
 									].map((o) => (
@@ -641,6 +716,9 @@ export default function ProfileContent() {
 												<div>
 													<p className="text-sm font-medium text-foreground">{o.titulo}</p>
 													<p className="text-xs text-muted-foreground">{o.desc}</p>
+													{o.pref.apagadoParaTodos && (
+														<p className="mt-0.5 text-xs font-medium text-amber-600">Apagado para todos por ahora</p>
+													)}
 												</div>
 											</label>
 											<div className="flex shrink-0 items-center gap-3">
@@ -655,7 +733,12 @@ export default function ProfileContent() {
 														Ver ahora
 													</Button>
 												)}
-												<Switch id={o.id} checked={o.pref.encendido} onCheckedChange={o.pref.setEncendido} />
+												<Switch
+													id={o.id}
+													checked={o.pref.encendido && !o.pref.apagadoParaTodos}
+													disabled={o.pref.apagadoParaTodos}
+													onCheckedChange={o.pref.setEncendido}
+												/>
 											</div>
 										</div>
 									))}
