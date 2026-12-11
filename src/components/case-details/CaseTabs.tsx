@@ -54,7 +54,7 @@ const TABS = [
 	{ value: "consultations", label: "Consultas" },
 	{ value: "informe", label: "Informe" },
 	{ value: "sisfe", label: "PJ" },
-	{ value: "ia", label: "Análisis" },
+	{ value: "ia", label: "Análisis IA" },
 ] as const;
 
 type TabValue = (typeof TABS)[number]["value"];
