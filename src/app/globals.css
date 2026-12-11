@@ -735,6 +735,82 @@
 	animation: navidad-globo 7s ease-out both;
 }
 
+/* Año nuevo (anio-nuevo.tsx): rockets go up, burst into sparks and the
+   "¡Feliz 2027!" sign fades in and out. Before their delay nothing shows. */
+@keyframes anio-cohete {
+	0% {
+		transform: translate3d(0, 0, 0);
+		opacity: 0;
+	}
+	5% {
+		opacity: 1;
+	}
+	85% {
+		opacity: 1;
+	}
+	100% {
+		transform: translate3d(0, var(--subida), 0);
+		opacity: 0;
+	}
+}
+.anio-cohete {
+	animation: anio-cohete 0.9s cubic-bezier(0.2, 0.6, 0.35, 1) both;
+}
+@keyframes anio-destello {
+	0% {
+		transform: translate(-50%, -50%) scale(0);
+		opacity: 1;
+	}
+	100% {
+		transform: translate(-50%, -50%) scale(1.8);
+		opacity: 0;
+	}
+}
+.anio-destello {
+	animation: anio-destello 0.6s ease-out both;
+}
+@keyframes anio-chispa {
+	0% {
+		transform: translate(-50%, -50%) scale(1);
+		opacity: 0;
+	}
+	2% {
+		opacity: 1;
+	}
+	70% {
+		opacity: 1;
+	}
+	100% {
+		transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 45px)) scale(0.35);
+		opacity: 0;
+	}
+}
+.anio-chispa {
+	animation: anio-chispa 1.6s cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+@keyframes anio-cartel {
+	0% {
+		transform: scale(0.7);
+		opacity: 0;
+	}
+	12% {
+		transform: scale(1.05);
+		opacity: 1;
+	}
+	20%,
+	85% {
+		transform: scale(1);
+		opacity: 1;
+	}
+	100% {
+		transform: scale(1);
+		opacity: 0;
+	}
+}
+.anio-nuevo-cartel {
+	animation: anio-cartel 8s ease-out 0.4s both;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.navidad-foco,
 	.navidad-exito svg,
@@ -745,6 +821,7 @@
 	.navidad-chispa,
 	.navidad-trineo,
 	.navidad-encuentro,
+	.anio-nuevo,
 	.navidad-tiro-x,
 	.navidad-regalo,
 	.navidad-grinch {

@@ -26,10 +26,22 @@ const suscribir = (cb: () => void) => {
 	};
 };
 
-export function useNavidad() {
+/** New Year: fireworks and the "¡Feliz 2027!" sign, Dec 31 to Jan 13. */
+export const enAnioNuevo = (d = new Date()) =>
+	(d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() <= 13);
+
+/** Agustín (2, production id): every celebration off, always, with no switch. */
+export const SIN_CELEBRACIONES_USER_IDS: readonly number[] = [2];
+
+/**
+ * A celebration preference (on by default), saved in this browser per user.
+ * `bloqueado`: the user never sees celebrations (SIN_CELEBRACIONES_USER_IDS).
+ */
+function usePreferencia(nombre: string) {
 	const { data: session } = useSession();
-	const clave = `adorno-navidad:${session?.user?.id ?? ""}`;
-	const encendido = useSyncExternalStore(
+	const bloqueado = SIN_CELEBRACIONES_USER_IDS.includes(Number(session?.user?.id));
+	const clave = `${nombre}:${session?.user?.id ?? ""}`;
+	const guardado = useSyncExternalStore(
 		suscribir,
 		() => localStorage.getItem(clave) !== "0",
 		() => false,
@@ -38,8 +50,30 @@ export function useNavidad() {
 		localStorage.setItem(clave, valor ? "1" : "0");
 		window.dispatchEvent(new Event(EVENTO));
 	};
-	return { encendido, setEncendido, visible: encendido && enTemporada() };
+	return { encendido: guardado && !bloqueado, bloqueado, setEncendido };
 }
+
+/** Lights, snow, the toast tree and the Grinch (Dec 1 to Jan 6). */
+export function useNavidad() {
+	const p = usePreferencia("adorno-navidad");
+	return { ...p, visible: p.encendido && enTemporada() };
+}
+
+/** Krampus vs. Papá Noel, on top of the Christmas decoration. */
+export function useEncuentro() {
+	return usePreferencia("adorno-encuentro");
+}
+
+/** Fireworks for the New Year (Dec 31 to Jan 13). */
+export function useAnioNuevo() {
+	const p = usePreferencia("adorno-anio-nuevo");
+	return { ...p, visible: p.encendido && enAnioNuevo() };
+}
+
+/** "Ver ahora" in Apariencia: plays it only on this screen. */
+export type Celebracion = "encuentro" | "fuegos";
+export const evento = (que: Celebracion) => `celebracion:${que}`;
+export const verAhora = (que: Celebracion) => window.dispatchEvent(new Event(evento(que)));
 
 const COLORES = ["#e11d48", "#f59e0b", "#16a34a", "#2563eb"];
 // Fixed values (not random) so every render and every person sees the same snowfall.
@@ -51,7 +85,7 @@ const COPOS = Array.from({ length: 18 }, (_, i) => ({
 	vaiven: ((i % 5) - 2) * 14,
 }));
 
-export function AdornoNavidad() {
+export function AdornoNavidad({ encuentro }: { encuentro: boolean }) {
 	// Krampus, Santa and the Grinch are for the internal team only; representatives (external
 	// lawyers) just get the lights and the snow.
 	const { isLawyer: esRepresentante } = useRolePermissions();
@@ -96,7 +130,7 @@ export function AdornoNavidad() {
 			</div>
 			{!esRepresentante && (
 				<>
-					<Encuentro />
+					{encuentro && <Encuentro />}
 					<Grinch />
 				</>
 			)}
@@ -320,6 +354,12 @@ function Encuentro() {
 			socket.disconnect();
 		};
 	}, [token]);
+	// "Ver ahora" in Apariencia.
+	useEffect(() => {
+		const ver = () => setPasada((n) => n + 1);
+		window.addEventListener(evento("encuentro"), ver);
+		return () => window.removeEventListener(evento("encuentro"), ver);
+	}, []);
 	useEffect(() => {
 		let intervalo: ReturnType<typeof setInterval> | undefined;
 		const primera = setTimeout(() => {
