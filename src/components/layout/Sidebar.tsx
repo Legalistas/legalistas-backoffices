@@ -13,7 +13,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { signOut } from "next-auth/react";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
 	Collapsible,
@@ -46,6 +46,8 @@ import {
 } from "@/components/ui/sidebar";
 import { MENU_SECTIONS } from "@/constant/menu";
 import type { NavItem } from "@/types/navigation";
+
+const SECCIONES_CERRADAS_KEY = "sidebar:secciones-cerradas";
 
 export default function LayoutSidebar() {
 	const pathname = usePathname();
@@ -84,6 +86,43 @@ export default function LayoutSidebar() {
 
 	const isCollapsed = state === "collapsed";
 
+	// Secciones cerradas (por título), recordadas en este navegador.
+	const [cerradas, setCerradas] = useState<string[]>([]);
+	useEffect(() => {
+		try {
+			const guardadas = JSON.parse(localStorage.getItem(SECCIONES_CERRADAS_KEY) ?? "[]");
+			if (Array.isArray(guardadas)) setCerradas(guardadas);
+		} catch {
+			// Valor roto: arrancan todas abiertas.
+		}
+	}, []);
+	const guardarCerradas = useCallback((lista: string[]) => {
+		setCerradas(lista);
+		localStorage.setItem(SECCIONES_CERRADAS_KEY, JSON.stringify(lista));
+	}, []);
+	const alternarSeccion = (label: string, abierta: boolean) =>
+		guardarCerradas(
+			abierta ? cerradas.filter((l) => l !== label) : [...new Set([...cerradas, label])],
+		);
+
+	// Al entrar a una página, su sección se abre aunque estuviera cerrada
+	// (solo al cambiar de página: después se puede volver a cerrar).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: solo al navegar.
+	useEffect(() => {
+		const actual = filteredSections.find((s) =>
+			s.items.some(
+				(i) => i.path === pathname || i.subItems?.some((sub) => sub.path === pathname),
+			),
+		);
+		if (!actual) return;
+		setCerradas((prev) => {
+			if (!prev.includes(actual.label)) return prev;
+			const lista = prev.filter((l) => l !== actual.label);
+			localStorage.setItem(SECCIONES_CERRADAS_KEY, JSON.stringify(lista));
+			return lista;
+		});
+	}, [pathname]);
+
 	const userImage = session?.user?.image
 		? session.user.image.startsWith("http")
 			? session.user.image
@@ -119,23 +158,39 @@ export default function LayoutSidebar() {
 
 			<SidebarContent className="px-2 group-data-[collapsible=icon]:items-center">
 				{filteredSections.map((section) => (
-					<SidebarGroup key={section.label}>
-						<SidebarGroupLabel className="uppercase text-[11px] font-semibold tracking-widest text-sidebar-foreground/40 px-3">
-							{section.label}
-						</SidebarGroupLabel>
-						<SidebarGroupContent>
-							<SidebarMenu>
-								{section.items.map((nav) => (
-									<NavMenuItem
-										key={nav.name}
-										nav={nav}
-										isActive={isActive}
-										hasAccess={hasAccess}
-									/>
-								))}
-							</SidebarMenu>
-						</SidebarGroupContent>
-					</SidebarGroup>
+					<Collapsible
+						key={section.label}
+						// Con el menú en íconos no hay títulos: todas las secciones a la vista.
+						open={isCollapsed || !cerradas.includes(section.label)}
+						onOpenChange={(abierta) => alternarSeccion(section.label, abierta)}
+						className="group/seccion"
+					>
+						<SidebarGroup>
+							<SidebarGroupLabel
+								asChild
+								className="uppercase text-[11px] font-semibold tracking-widest text-sidebar-foreground/40 px-3"
+							>
+								<CollapsibleTrigger className="w-full cursor-pointer transition-colors hover:text-sidebar-foreground/70">
+									{section.label}
+									<ChevronRight className="ml-auto size-3.5 transition-transform duration-200 group-data-[state=open]/seccion:rotate-90" />
+								</CollapsibleTrigger>
+							</SidebarGroupLabel>
+							<CollapsibleContent>
+								<SidebarGroupContent>
+									<SidebarMenu>
+										{section.items.map((nav) => (
+											<NavMenuItem
+												key={nav.name}
+												nav={nav}
+												isActive={isActive}
+												hasAccess={hasAccess}
+											/>
+										))}
+									</SidebarMenu>
+								</SidebarGroupContent>
+							</CollapsibleContent>
+						</SidebarGroup>
+					</Collapsible>
 				))}
 			</SidebarContent>
 
