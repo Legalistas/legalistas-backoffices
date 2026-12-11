@@ -78,6 +78,7 @@ export const NOMBRE_HERRAMIENTA: Record<string, string> = {
 	listar_tableros: "Listó tableros",
 	ver_tablero: "Miró un tablero",
 	crear_tarea: "Creó una tarea",
+	editar_tarea: "Editó una tarea",
 	completar_tarea: "Completó una tarea",
 	mover_tarea: "Movió una tarea",
 	reasignar_tarea: "Reasignó una tarea",
