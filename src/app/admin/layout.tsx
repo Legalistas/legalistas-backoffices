@@ -15,6 +15,7 @@ import {
 	ExitoNavidad,
 	useAnioNuevo,
 	useEncuentro,
+	useGrinch,
 	useNavidad,
 } from "@/components/celebrations/navidad";
 import Header from "@/components/layout/Header";
@@ -53,6 +54,7 @@ export default function AdminLayout({
 	const router = useRouter();
 	const navidad = useNavidad();
 	const encuentro = useEncuentro();
+	const grinch = useGrinch();
 	const anioNuevo = useAnioNuevo();
 
 	useSessionTracker();
@@ -85,7 +87,7 @@ export default function AdminLayout({
 			</SidebarProvider>
 			<SincronizarCelebraciones />
 			<SaludoFiestas />
-			{navidad.visible && <AdornoNavidad encuentro={encuentro.activo} />}
+			{navidad.visible && <AdornoNavidad encuentro={encuentro.activo} grinch={grinch.activo} />}
 			{/* Mounted whenever it is on, so "Ver ahora" and "para todos" work any day; on its own only in season. */}
 			{anioNuevo.activo && <AnioNuevo automatico={anioNuevo.visible} />}
 			{/* Top toasts (mentions, priority notices) start below the h-14 header so they don't cover the bell. */}

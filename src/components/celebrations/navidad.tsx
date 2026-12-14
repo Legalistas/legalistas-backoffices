@@ -33,17 +33,25 @@ export const enAnioNuevo = (d = new Date()) =>
 /** Agustín (2, production id): every celebration off, always, with no switch. */
 export const SIN_CELEBRACIONES_USER_IDS: readonly number[] = [2];
 
+/** The Grinch starts off for these ids; they can still turn him on in Apariencia. 3099 = Candela Ceja (14/12/2026). */
+const GRINCH_APAGADO_DE_ENTRADA: readonly number[] = [3099];
+
 /**
- * A celebration preference (on by default), saved in this browser per user.
+ * A celebration preference (on by default, off for `apagadoDeEntrada` until they
+ * switch it), saved in this browser per user.
  * `bloqueado`: the user never sees celebrations (SIN_CELEBRACIONES_USER_IDS).
  */
-function usePreferencia(nombre: string) {
+function usePreferencia(nombre: string, apagadoDeEntrada: readonly number[] = []) {
 	const { data: session } = useSession();
-	const bloqueado = SIN_CELEBRACIONES_USER_IDS.includes(Number(session?.user?.id));
+	const id = Number(session?.user?.id);
+	const bloqueado = SIN_CELEBRACIONES_USER_IDS.includes(id);
 	const clave = `${nombre}:${session?.user?.id ?? ""}`;
 	const guardado = useSyncExternalStore(
 		suscribir,
-		() => localStorage.getItem(clave) !== "0",
+		() => {
+			const valor = localStorage.getItem(clave);
+			return valor === null ? !apagadoDeEntrada.includes(id) : valor !== "0";
+		},
 		() => false,
 	);
 	const setEncendido = (valor: boolean) => {
@@ -71,6 +79,13 @@ export function useEncuentro() {
 	return { ...p, apagadoParaTodos: !global.encuentro, activo: p.encendido && global.encuentro };
 }
 
+/** The Grinch peeking up from the bottom, on top of the Christmas decoration. */
+export function useGrinch() {
+	const p = usePreferencia("adorno-grinch", GRINCH_APAGADO_DE_ENTRADA);
+	const global = useConfigCelebraciones();
+	return { ...p, apagadoParaTodos: !global.grinch, activo: p.encendido && global.grinch };
+}
+
 /** Fireworks for the New Year (Dec 31 to Jan 13). */
 export function useAnioNuevo() {
 	const p = usePreferencia("adorno-anio-nuevo");
@@ -94,8 +109,7 @@ const COPOS = Array.from({ length: 18 }, (_, i) => ({
 	vaiven: ((i % 5) - 2) * 14,
 }));
 
-export function AdornoNavidad({ encuentro }: { encuentro: boolean }) {
-	const global = useConfigCelebraciones();
+export function AdornoNavidad({ encuentro, grinch }: { encuentro: boolean; grinch: boolean }) {
 	// Krampus, Santa and the Grinch are for the internal team only; representatives (external
 	// lawyers) just get the lights and the snow.
 	const { isLawyer: esRepresentante } = useRolePermissions();
@@ -141,7 +155,7 @@ export function AdornoNavidad({ encuentro }: { encuentro: boolean }) {
 			{!esRepresentante && (
 				<>
 					{encuentro && <Encuentro />}
-					{global.grinch && <Grinch />}
+					{grinch && <Grinch />}
 				</>
 			)}
 		</>

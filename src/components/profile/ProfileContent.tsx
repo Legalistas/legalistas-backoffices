@@ -1,5 +1,6 @@
 "use client";
 import {
+	Angry,
 	Bell,
 	ChevronRight,
 	Clock,
@@ -47,7 +48,7 @@ import {
 	guardarConfigCelebraciones,
 	useConfigCelebraciones,
 } from "@/components/celebrations/global";
-import { useAnioNuevo, useEncuentro, useNavidad, verAhora } from "@/components/celebrations/navidad";
+import { useAnioNuevo, useEncuentro, useGrinch, useNavidad, verAhora } from "@/components/celebrations/navidad";
 import { verSaludo } from "@/components/celebrations/saludo-fiestas";
 import { useConfirm } from "@/hooks/useConfirm";
 import { apiErrorMessage } from "@/lib/api-error";
@@ -92,6 +93,7 @@ export default function ProfileContent() {
 	const setActiveTab = (id: TabId) => router.replace(`${pathname}?tab=${id}`, { scroll: false });
 	const navidad = useNavidad();
 	const encuentro = useEncuentro();
+	const grinch = useGrinch();
 	const anioNuevo = useAnioNuevo();
 	const configGlobal = useConfigCelebraciones();
 	const [guardandoGlobal, setGuardandoGlobal] = useState<keyof ConfigCelebraciones | null>(null);
@@ -681,7 +683,7 @@ export default function ProfileContent() {
 											id: "adorno-navidad",
 											icon: Snowflake,
 											titulo: "Decoración navideña",
-											desc: "Luces arriba, un poco de nieve, un arbolito cuando algo sale bien y el Grinch. Del 1 de diciembre al 6 de enero.",
+											desc: "Luces arriba, un poco de nieve y un arbolito cuando algo sale bien. Del 1 de diciembre al 6 de enero.",
 											pref: navidad,
 										},
 										{
@@ -693,6 +695,13 @@ export default function ProfileContent() {
 											ver: "encuentro" as const,
 											puedeVer: navidad.visible && encuentro.activo,
 											motivo: "Prendé la decoración navideña y este switch para verlo",
+										},
+										{
+											id: "adorno-grinch",
+											icon: Angry,
+											titulo: "Grinch",
+											desc: "Cada tanto asoma desde abajo y dice algo antipático. Tocalo para espantarlo. Va con la decoración navideña.",
+											pref: grinch,
 										},
 										{
 											id: "adorno-anio-nuevo",
@@ -757,7 +766,7 @@ export default function ProfileContent() {
 											{
 												clave: "grinch",
 												titulo: "Grinch para todos",
-												desc: "Lo hace asomar ahora desde abajo en la pantalla de todos los conectados con la decoración prendida",
+												desc: "Lo hace asomar ahora desde abajo en la pantalla de todos los conectados que lo tienen prendido",
 												url: GRINCH_ENDPOINT,
 												emoji: "😈",
 												aviso: "El Grinch está asomando",
