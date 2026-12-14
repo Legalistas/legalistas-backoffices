@@ -136,6 +136,14 @@ const agrupar = (cs: Conversacion[], campanas: CampanaBandeja[]): Grupo[] => {
 	return [...porClave.values()].sort((a, b) => pos(a) - pos(b));
 };
 
+/** Our WhatsApp numbers (backend inbox.service, `linea`); "" = all of them. */
+const LINEAS = [
+	{ valor: "", texto: "Todas las líneas" },
+	{ valor: "5491181240000", texto: "11 8124-0000 (pauta y orgánicas)" },
+	{ valor: "5491126762939", texto: "11 2676-2939 (clientes y automatizaciones)" },
+] as const;
+type Linea = (typeof LINEAS)[number]["valor"];
+
 /** Badge of a Potenciales consultation (FACTIBLE already shows "Lead"). */
 const POTENCIAL: Record<string, string> = {
 	BOT: "Bot",
@@ -191,6 +199,7 @@ export default function WhatsappInbox() {
 	const [campana, setCampana] = useState("");
 	const [campanas, setCampanas] = useState<CampanaBandeja[]>([]);
 	const [cerrados, setCerrados] = useState<Set<string>>(new Set());
+	const [linea, setLinea] = useState<Linea>("");
 	// Pauta y Orgánicas son consultas nuevas: todavía no son leads de nadie.
 	const consultasNuevas = enVentas && (bandeja === "pauta" || bandeja === "organicas");
 	const filtrarMias = enVentas && !!soyVendedora && soloMias && !consultasNuevas;
@@ -278,13 +287,14 @@ export default function WhatsappInbox() {
 			params.set("area", area);
 			if (lectura) params.set("leido", lectura);
 			if (bandeja === "campanas" && campana) params.set("campanaId", campana);
+			if (linea) params.set("linea", linea);
 			const r = await api<{ data: Conversacion[] }>(`/conversations?${params}`);
 			setConversaciones(r.data);
 		} catch (err) {
 			setConversaciones((prev) => prev ?? []);
 			toast.error((err as Error).message);
 		}
-	}, [api, token, busqueda, soyVendedora, filtrarMias, miId, bandeja, area, enVentas, lectura, campana]);
+	}, [api, token, busqueda, soyVendedora, filtrarMias, miId, bandeja, area, enVentas, lectura, campana, linea]);
 
 	// Campaigns of the "Campañas y agendas" tab: its selector and group order.
 	useEffect(() => {
@@ -472,7 +482,7 @@ export default function WhatsappInbox() {
 			<div>
 				<h1 className="text-2xl font-bold tracking-tight text-foreground">WhatsApp</h1>
 				<p className="mt-0.5 text-sm text-muted-foreground">
-					Mensajes de clientes al +54 9 11 2676-2939. Se responde dentro de las 24 horas del último mensaje del cliente.
+					Mensajes de clientes. Se responde desde el número al que escribió el cliente, dentro de las 24 horas de su último mensaje.
 				</p>
 			</div>
 
@@ -573,6 +583,21 @@ export default function WhatsappInbox() {
 								))}
 							</select>
 						</div>
+						<select
+							value={linea}
+							onChange={(e) => {
+								setLinea(e.target.value as Linea);
+								setConversaciones(null);
+							}}
+							aria-label="Línea"
+							className="mt-2 h-8 w-full rounded-md border border-input bg-background px-2 text-sm"
+						>
+							{LINEAS.map((l) => (
+								<option key={l.valor} value={l.valor}>
+									{l.texto}
+								</option>
+							))}
+						</select>
 						{bandeja === "campanas" && (
 							<select
 								value={campana}
@@ -624,7 +649,7 @@ export default function WhatsappInbox() {
 								<MessageCircle className="h-8 w-8 opacity-40" />
 								{busqueda.trim()
 									? "No hay conversaciones con esa búsqueda."
-									: lectura || (bandeja === "campanas" && campana)
+									: lectura || linea || (bandeja === "campanas" && campana)
 										? "No hay conversaciones con estos filtros."
 										: filtrarMias
 										? "Ninguna de tus leads tiene conversación todavía."
