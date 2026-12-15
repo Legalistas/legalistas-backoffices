@@ -20,6 +20,17 @@ export const RRHH_ADMIN_ROLES: string[] = [
 	Role.AUDITOR_INTERNO,
 ];
 
+/** Solo el área contable (sin administrador, CEO ni Sistemas): la constancia de vacaciones (15/12/2026). */
+export const AREA_CONTABLE_ROLES: string[] = [
+	Role.DIRECTORA_AREA_CONTABLE,
+	Role.COORDINADOR_FINANCIERO,
+	Role.DIRECTOR_FINANCIERO,
+	Role.CONTADOR_SENIOR,
+	Role.ANALISTA_FINANCIERO,
+	Role.TESORERO,
+	Role.AUDITOR_INTERNO,
+];
+
 /**
  * Ven "Equipo" y el Reporte RR.HH.: solo dirección (admin, CEO, Sistemas y
  * director contable). Espejo de RRHH_REPORTE_ROLES / EQUIPO_ROLES del backend.

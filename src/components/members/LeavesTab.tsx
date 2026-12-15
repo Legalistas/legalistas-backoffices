@@ -39,6 +39,7 @@ import {
 import { apiErrorMessage } from "@/lib/api-error";
 import Adjuntos from "@/components/rrhh/Adjuntos";
 import { useDocumentos, useEsRrhhAdmin } from "@/components/rrhh/api";
+import { AREA_CONTABLE_ROLES } from "@/constant/rrhh";
 
 const APPROVER_ROLES = [
 	...SUPERADMIN,
@@ -218,6 +219,9 @@ export default function LeavesTab({ userId }: LeavesTabProps) {
 
 	const token = session?.user?.accessToken;
 	const esAdmin = useEsRrhhAdmin();
+	const esContable = AREA_CONTABLE_ROLES.includes(
+		session?.user?.role?.toLowerCase?.() ?? "",
+	);
 	const esPropia = Number(session?.user?.id) === userId;
 	const { documentos, recargar: recargarDocs } = useDocumentos(userId);
 	const vac = stats.vacaciones;
@@ -440,9 +444,9 @@ export default function LeavesTab({ userId }: LeavesTabProps) {
 						<span className="text-xs font-medium text-muted-foreground">
 							Tomadas / disponibles
 						</span>
-						{/* Solo el área contable (RR.HH. admin). Sin vacaciones aprobadas en el año,
+						{/* Solo el área contable (ni superadmin ni la propia persona). Sin vacaciones aprobadas en el año,
 						    el backend responde "No hay vacaciones aprobadas en …" y se muestra como aviso. */}
-						{esAdmin && (
+						{esContable && (
 						<Button
 							variant="ghost"
 							size="sm"
