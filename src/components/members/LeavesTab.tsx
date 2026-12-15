@@ -440,8 +440,9 @@ export default function LeavesTab({ userId }: LeavesTabProps) {
 						<span className="text-xs font-medium text-muted-foreground">
 							Tomadas / disponibles
 						</span>
-						{/* Siempre visible: sin vacaciones aprobadas en el año, el backend
-						    responde "No hay vacaciones aprobadas en …" y se muestra como aviso. */}
+						{/* Solo el área contable (RR.HH. admin). Sin vacaciones aprobadas en el año,
+						    el backend responde "No hay vacaciones aprobadas en …" y se muestra como aviso. */}
+						{esAdmin && (
 						<Button
 							variant="ghost"
 							size="sm"
@@ -457,6 +458,7 @@ export default function LeavesTab({ userId }: LeavesTabProps) {
 							)}
 							Constancia
 						</Button>
+						)}
 					</div>
 					<p className="text-lg font-bold text-foreground mt-1">
 						{stats.vacationDaysYear}
