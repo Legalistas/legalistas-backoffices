@@ -5,7 +5,6 @@ import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmojiPicker } from "@/components/common/EmojiPicker";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -183,18 +182,19 @@ const fechaHora = (d: string | Date) =>
 const nombre = (c: { profileName: string | null; waId: string }) => c.profileName || `+${c.waId}`;
 
 // Avatar: inicial + color fijo por contacto (WhatsApp/Twilio no expone la foto
-// real de perfil). El color se deriva del número para que no cambie.
+// real de perfil). Color por estilo inline (no depende de Tailwind) y derivado
+// del número para que no cambie.
 const COLORES_AVATAR = [
-	"bg-rose-500",
-	"bg-orange-500",
-	"bg-amber-500",
-	"bg-emerald-500",
-	"bg-teal-500",
-	"bg-sky-500",
-	"bg-indigo-500",
-	"bg-violet-500",
-	"bg-fuchsia-500",
-	"bg-pink-500",
+	"#f43f5e",
+	"#f97316",
+	"#f59e0b",
+	"#10b981",
+	"#14b8a6",
+	"#0ea5e9",
+	"#6366f1",
+	"#8b5cf6",
+	"#d946ef",
+	"#ec4899",
 ];
 const colorAvatar = (seed: string) => {
 	let h = 0;
@@ -203,11 +203,18 @@ const colorAvatar = (seed: string) => {
 };
 const inicial = (c: { profileName: string | null; waId: string }) =>
 	(c.profileName?.trim()?.[0] || c.waId.slice(-2, -1) || "?").toUpperCase();
-const AvatarContacto = ({ c, size }: { c: { profileName: string | null; waId: string }; size?: "default" | "sm" | "lg" }) => (
-	<Avatar size={size} className="shrink-0">
-		<AvatarFallback className={cn("font-medium text-white", colorAvatar(c.waId))}>{inicial(c)}</AvatarFallback>
-	</Avatar>
-);
+const AvatarContacto = ({ c, size = "default" }: { c: { profileName: string | null; waId: string }; size?: "default" | "lg" }) => {
+	const px = size === "lg" ? 40 : 32;
+	return (
+		<span
+			aria-hidden
+			className="flex shrink-0 select-none items-center justify-center rounded-full font-medium text-white"
+			style={{ width: px, height: px, fontSize: size === "lg" ? 15 : 13, backgroundColor: colorAvatar(c.waId) }}
+		>
+			{inicial(c)}
+		</span>
+	);
+};
 
 /** Today: the time; otherwise dd/mm. */
 const cuando = (iso: string | null) => {
