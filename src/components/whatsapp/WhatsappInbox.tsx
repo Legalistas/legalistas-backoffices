@@ -223,6 +223,9 @@ export default function WhatsappInbox() {
 	const [hilo, setHilo] = useState<Hilo | null>(null);
 	const [verLead, setVerLead] = useState(false);
 	const [verNotas, setVerNotas] = useState(false);
+	// Buscador dentro de la conversación abierta (filtra los mensajes ya cargados).
+	const [buscarMsj, setBuscarMsj] = useState(false);
+	const [busquedaMsj, setBusquedaMsj] = useState("");
 	const leadAbierto = conversaciones?.find((c) => c.id === abierta)?.leadId ?? null;
 	const [respuesta, setRespuesta] = useState("");
 	const respuestaRef = useRef<HTMLTextAreaElement>(null);
@@ -341,6 +344,8 @@ export default function WhatsappInbox() {
 	useEffect(() => {
 		if (abierta === null || !token) return;
 		setHilo(null);
+		setBuscarMsj(false);
+		setBusquedaMsj("");
 		cargarHilo(abierta);
 		api(`/conversations/${abierta}/read`, { method: "POST" })
 			.then(() =>
@@ -834,6 +839,19 @@ export default function WhatsappInbox() {
 								<Button
 									variant="ghost"
 									size="icon"
+									className={cn("shrink-0", buscarMsj && "bg-muted")}
+									aria-label="Buscar en la conversación"
+									title="Buscar en la conversación"
+									onClick={() => {
+										setBuscarMsj((v) => !v);
+										setBusquedaMsj("");
+									}}
+								>
+									<Search className="h-4 w-4" />
+								</Button>
+								<Button
+									variant="ghost"
+									size="icon"
 									className="shrink-0"
 									aria-label="Marcar como no leída"
 									title="Marcar como no leída"
@@ -904,7 +922,18 @@ export default function WhatsappInbox() {
 								})()}
 							</div>
 							<div className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-muted/30 px-4 py-4">
-								{hilo.messages.map((m) => (
+								{(() => {
+										const q = busquedaMsj.trim().toLowerCase();
+										const mensajes = q
+											? hilo.messages.filter((m) => m.body?.toLowerCase().includes(q))
+											: hilo.messages;
+										if (q && mensajes.length === 0)
+											return (
+												<p className="py-8 text-center text-sm text-muted-foreground">
+													No se encontraron mensajes.
+												</p>
+											);
+										return mensajes.map((m) => (
 									<div key={m.id} className={cn("flex", m.direction === "OUTBOUND" ? "justify-end" : "justify-start")}>
 										<div
 											className={cn(
@@ -947,7 +976,8 @@ export default function WhatsappInbox() {
 											</p>
 										</div>
 									</div>
-								))}
+								));
+					})()}
 								<div ref={finRef} />
 							</div>
 							{finVentana(hilo.contact.lastInboundAt) ? (
