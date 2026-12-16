@@ -94,6 +94,13 @@ function getServiceLabel(serviceId: number) {
 	return service ? service.label : "Servicio desconocido";
 }
 
+// Representantes internas que ciertas personas pueden ver al apretar "Ver todas",
+// además de sus propios leads (userId -> internalLawyerId que puede ver).
+// Julieta Zeballos (5) ve a Ana Suppo (5820) y Victoria Costamagna (5821).
+const REPS_VISIBLES: Record<number, number[]> = {
+	5: [5820, 5821],
+};
+
 export default function KanbanBoard() {
 	const { data: session } = useSession();
 	const router = useRouter();
@@ -171,6 +178,9 @@ export default function KanbanBoard() {
 
 		return sellerRoles.some((role) => role === session.user.role);
 	}, [session?.user?.role]);
+
+	// Representantes internas extra que este usuario puede ver al "Ver todas".
+	const repsExtra = REPS_VISIBLES[Number(session?.user?.id)];
 
 	const canBypassDocumentationValidation = useMemo(() => {
 		if (!session?.user?.role) return false;
@@ -258,16 +268,20 @@ export default function KanbanBoard() {
 
 			// Apply user-based filtering if showAllLeads is false
 			let filteredData = data;
-			if (!showAllLeads || !canViewAllLeads) {
-				const userId = Number(session?.user?.id);
-				filteredData = data.filter((item: any) => {
-					return (
-						item.sellerId === userId ||
-						item.internalLawyerId === userId ||
-						item.responsibleLawyerId === userId ||
-						item.referentId === userId
-					);
-				});
+			const userId = Number(session?.user?.id);
+			const propios = (item: any) =>
+				item.sellerId === userId ||
+				item.internalLawyerId === userId ||
+				item.responsibleLawyerId === userId ||
+				item.referentId === userId;
+			if (repsExtra) {
+				// Supervisor acotado (ej. Julieta): sus propios leads y, al "Ver
+				// todas", también los de las representantes internas asignadas.
+				filteredData = data.filter((item: any) =>
+					propios(item) || (showAllLeads && repsExtra.includes(item.internalLawyerId)),
+				);
+			} else if (!showAllLeads || !canViewAllLeads) {
+				filteredData = data.filter(propios);
 			}
 
 			// Map leads. Se spreadea `item` entero: rearmar el objeto campo por
@@ -754,7 +768,7 @@ export default function KanbanBoard() {
 					Embudo
 				</h2>
 				<div className="flex items-center gap-4">
-					{canViewAllLeads && (
+					{(canViewAllLeads || repsExtra) && (
 						<div className="flex items-center gap-2">
 							<Switch
 								id="show-all-leads"
