@@ -15,7 +15,7 @@ interface UseWebContactSubmissionsResult {
 	loading: boolean;
 	error: string | null;
 	refresh: () => void;
-	reject: (id: number) => Promise<boolean>;
+	reject: (id: number, reason: string, notes: string) => Promise<boolean>;
 	convert: (id: number, leadId: number) => Promise<boolean>;
 	analizar: (id: number) => Promise<boolean>;
 }
@@ -60,7 +60,7 @@ export function useWebContactSubmissions(
 	}, [load]);
 
 	const reject = useCallback(
-		async (id: number) => {
+		async (id: number, reason: string, notes: string) => {
 			if (!token) return false;
 			try {
 				const res = await fetch(WEB_CONTACT_REJECT_ENDPOINT(id), {
@@ -70,6 +70,8 @@ export function useWebContactSubmissions(
 						Authorization: `Bearer ${token}`,
 					},
 					body: JSON.stringify({
+						reason,
+						notes: notes || undefined,
 						reviewedById: session?.user?.id
 							? Number.parseInt(session.user.id, 10)
 							: undefined,

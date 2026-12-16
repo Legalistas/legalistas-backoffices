@@ -18,6 +18,8 @@ export interface WebContactSubmission {
 	convertedLeadId: number | null;
 	reviewedById: number | null;
 	reviewedAt: string | null;
+	motivoRechazo: string | null;
+	motivoRechazoNotas: string | null;
 	factible: "SI" | "NO" | "DUDOSO" | null;
 	factibilidadMotivo: string | null;
 	factibilidadAt: string | null;

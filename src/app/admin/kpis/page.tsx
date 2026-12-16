@@ -15,12 +15,10 @@ import {
 	exportMatrixToExcel,
 	exportMatrixToPdf,
 } from "@/components/kpis/exportKpiMatrix";
-import ActiveOpportunitiesPanel from "@/components/kpis/ActiveOpportunitiesPanel";
 import AccountingKpiGuide from "@/components/kpis/AccountingKpiGuide";
 import KpiMatrix from "@/components/kpis/KpiMatrix";
 import KpiSummary from "@/components/kpis/KpiSummary";
 import ManualKpiPanel from "@/components/kpis/ManualKpiPanel";
-import ProvinceConsultsGrid from "@/components/kpis/ProvinceConsultsGrid";
 import SalesSummaryCards from "@/components/kpis/SalesSummaryCards";
 import WonLeadsByPerson from "@/components/kpis/WonLeadsByPerson";
 import {
@@ -490,38 +488,12 @@ export default function KpisPage() {
 					{department === "accounting" && <AccountingKpiGuide />}
 
 					{department === "sales" && (
-						<>
-							{/* Oportunidades activas en vivo + histórico mensual
-							    (doc "KPIs y Reportes de Ventas", puntos 1-3). */}
-							<ActiveOpportunitiesPanel />
-							{/* Replaces the city detail (requerimiento de Ventas, 02/12/2026). */}
-							<WonLeadsByPerson
-								year={year}
-								month={matrixGranularity === "week" ? month : undefined}
-							/>
-							{/* Consultas orgánicas/pagas por provincia (punto 7.4): Ventas las carga acá
-							    mismo, eligiendo el mes (04/12/2026); también siguen en "Cargar valores". */}
-							<div className="space-y-2">
-								<div className="flex items-center gap-2">
-									<Label htmlFor="kpi-mes-consultas" className="text-xs text-muted-foreground">
-										Mes de las consultas:
-									</Label>
-									<Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
-										<SelectTrigger id="kpi-mes-consultas" className="h-9 w-40">
-											<SelectValue />
-										</SelectTrigger>
-										<SelectContent>
-											{MESES.map((label, i) => (
-												<SelectItem key={label} value={String(i + 1)}>
-													{label} {year}
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-								</div>
-								<ProvinceConsultsGrid year={year} month={month} onSaved={salesData.refresh} />
-							</div>
-						</>
+						/* Ganadas por persona (requerimiento de Ventas, 02/12/2026).
+						   Oportunidades activas y Consultas por provincia se sacaron el 15/12/2026. */
+						<WonLeadsByPerson
+							year={year}
+							month={matrixGranularity === "week" ? month : undefined}
+						/>
 					)}
 				</>
 			)}

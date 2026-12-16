@@ -20,6 +20,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { LOST_REASONS } from "@/constant/crm";
 import { cn } from "@/lib/utils";
 import type { WebContactSubmission } from "@/types/web-contact";
 
@@ -33,6 +34,9 @@ interface Props {
 function fullName(s: WebContactSubmission): string {
 	return [s.firstName, s.lastName].filter(Boolean).join(" ") || "Sin nombre";
 }
+
+const motivoRechazoLabel = (v: string | null) =>
+	LOST_REASONS.find((r) => r.value === v)?.label ?? v ?? "";
 
 // Fecha en dos líneas: el día grande, la hora chica debajo.
 function formatFecha(iso: string): { dia: string; hora: string } {
@@ -157,14 +161,14 @@ export function WebContactTable({
 			<Table>
 				<TableHeader>
 					<TableRow className="bg-slate-50">
-						<TableHead className="w-32">Fecha</TableHead>
-						<TableHead>Origen</TableHead>
-						<TableHead>Nombre</TableHead>
-						<TableHead>Contacto</TableHead>
-						<TableHead>Servicios</TableHead>
-						<TableHead className="min-w-[20rem]">Mensaje</TableHead>
-						<TableHead className="min-w-[14rem]">Factibilidad IA</TableHead>
-						<TableHead className="w-52 text-right">Acciones</TableHead>
+						<TableHead className="w-28">Fecha</TableHead>
+						<TableHead className="w-24">Origen</TableHead>
+						<TableHead className="w-40">Nombre</TableHead>
+						<TableHead className="w-44">Contacto</TableHead>
+						<TableHead className="w-36">Servicios</TableHead>
+						<TableHead className="w-[18rem]">Mensaje</TableHead>
+						<TableHead className="w-56">Factibilidad IA</TableHead>
+						<TableHead className="w-44 text-right">Acciones</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -184,9 +188,9 @@ export function WebContactTable({
 								<TableCell className="font-medium text-slate-900">
 									{fullName(s)}
 								</TableCell>
-								<TableCell className="text-sm text-slate-600">
+								<TableCell className="break-words text-sm text-slate-600">
 									<div>{s.phone}</div>
-									<div className="text-slate-400">{s.email}</div>
+									<div className="break-all text-slate-400">{s.email}</div>
 								</TableCell>
 								<TableCell className="text-sm text-slate-600">
 									{s.services || (
@@ -194,7 +198,7 @@ export function WebContactTable({
 									)}
 								</TableCell>
 								<TableCell>
-									<p className="max-w-md whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+									<p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
 										{s.message || (
 											<span className="italic text-slate-400">—</span>
 										)}
@@ -205,7 +209,7 @@ export function WebContactTable({
 								</TableCell>
 								<TableCell className="text-right">
 									{s.status === "PENDING" ? (
-										<div className="flex justify-end gap-2">
+										<div className="flex flex-col items-stretch gap-2">
 											<Button size="sm" onClick={() => onConvert(s)}>
 												<UserPlus className="mr-1.5 h-3.5 w-3.5" />
 												Cliente potencial
@@ -230,10 +234,17 @@ export function WebContactTable({
 											</Badge>
 										</Link>
 									) : (
-										<Badge variant="destructive" className="gap-1">
-											<XCircle className="h-3.5 w-3.5" />
-											Rechazado
-										</Badge>
+										<div className="flex flex-col items-end gap-1">
+											<Badge variant="destructive" className="gap-1">
+												<XCircle className="h-3.5 w-3.5" />
+												Rechazado
+											</Badge>
+											{s.motivoRechazo && (
+												<span className="text-xs leading-snug text-slate-500">
+													{motivoRechazoLabel(s.motivoRechazo)}
+												</span>
+											)}
+										</div>
 									)}
 								</TableCell>
 							</TableRow>

@@ -28,6 +28,10 @@ interface LostReasonDialogProps {
 	/** Cancelar = la tarjeta vuelve a su columna original. */
 	onCancel: () => void;
 	onConfirm: (reason: LostReasonValue, notes: string) => Promise<void> | void;
+	/** Textos opcionales para reusar el mismo diálogo (p. ej. rechazo de contacto web). */
+	title?: string;
+	description?: string;
+	confirmLabel?: string;
 }
 
 export default function LostReasonDialog({
@@ -35,6 +39,9 @@ export default function LostReasonDialog({
 	leadName,
 	onCancel,
 	onConfirm,
+	title = "¿Por qué se perdió la oportunidad?",
+	description = "El motivo es obligatorio: alimenta el reporte de perdidos por motivo del módulo de KPIs.",
+	confirmLabel = "Marcar como perdida",
 }: LostReasonDialogProps) {
 	const [reason, setReason] = useState<LostReasonValue | null>(null);
 	const [notes, setNotes] = useState("");
@@ -73,11 +80,10 @@ export default function LostReasonDialog({
 		>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>¿Por qué se perdió la oportunidad?</DialogTitle>
+					<DialogTitle>{title}</DialogTitle>
 					<DialogDescription>
 						{leadName ? `${leadName} — ` : ""}
-						El motivo es obligatorio: alimenta el reporte de perdidos por
-						motivo del módulo de KPIs.
+						{description}
 					</DialogDescription>
 				</DialogHeader>
 
@@ -125,7 +131,7 @@ export default function LostReasonDialog({
 					</Button>
 					<Button onClick={handleConfirm} disabled={!canSubmit || saving}>
 						{saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-						Marcar como perdida
+						{confirmLabel}
 					</Button>
 				</DialogFooter>
 			</DialogContent>
