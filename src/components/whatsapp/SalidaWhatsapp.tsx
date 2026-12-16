@@ -37,6 +37,15 @@ interface Respuesta {
 	data: Fila[];
 }
 
+interface Borrada {
+	id: number;
+	waId: string;
+	profileName: string | null;
+	deletedAt: string;
+	lastMessageAt: string | null;
+	borradaPor: string | null;
+}
+
 type Filtro = "problemas" | "fallidos" | "trabados" | "todos";
 
 const fechaHora = (d: string) =>
@@ -65,6 +74,8 @@ export default function SalidaWhatsapp() {
 	const [data, setData] = useState<Respuesta | null>(null);
 	const [cargando, setCargando] = useState(true);
 	const [accion, setAccion] = useState<number | "actualizar" | null>(null);
+	const [borradas, setBorradas] = useState<Borrada[] | null>(null);
+	const [restaurando, setRestaurando] = useState<number | null>(null);
 
 	const api = useCallback(
 		async <T,>(path: string, init?: RequestInit): Promise<T> => {
@@ -95,6 +106,34 @@ export default function SalidaWhatsapp() {
 	useEffect(() => {
 		cargar();
 	}, [cargar]);
+
+	const cargarBorradas = useCallback(async () => {
+		if (!token) return;
+		try {
+			setBorradas((await api<{ data: Borrada[] }>("/salida/borradas")).data);
+		} catch (err) {
+			toast.error((err as Error).message);
+		}
+	}, [api, token]);
+
+	useEffect(() => {
+		cargarBorradas();
+	}, [cargarBorradas]);
+
+	const restaurar = async (b: Borrada) => {
+		const nombre = b.profileName || `+${b.waId}`;
+		if (!window.confirm(`¿Restaurar la conversación de ${nombre}? Vuelve a la bandeja.`)) return;
+		setRestaurando(b.id);
+		try {
+			await api(`/salida/borradas/${b.id}/restaurar`, { method: "POST" });
+			toast.success("Conversación restaurada");
+			setBorradas((bs) => bs?.filter((x) => x.id !== b.id) ?? bs);
+		} catch (err) {
+			toast.error((err as Error).message);
+		} finally {
+			setRestaurando(null);
+		}
+	};
 
 	// Search: debounced, back to the first page.
 	useEffect(() => {
@@ -330,6 +369,57 @@ export default function SalidaWhatsapp() {
 					</div>
 				)}
 			</div>
+
+			{borradas && borradas.length > 0 && (
+				<div className="rounded-xl border border-border bg-card">
+					<div className="border-b border-border px-4 py-3">
+						<h2 className="text-sm font-semibold text-foreground">Conversaciones borradas</h2>
+						<p className="text-xs text-muted-foreground">
+							Borradas desde la bandeja. Quedan guardadas; se pueden restaurar.
+						</p>
+					</div>
+					<div className="overflow-x-auto">
+						<table className="w-full text-sm">
+							<thead>
+								<tr className="border-b border-border text-xs text-muted-foreground">
+									<th className="px-3 py-3 text-left font-medium">Contacto</th>
+									<th className="px-3 py-3 text-left font-medium">La borró</th>
+									<th className="px-3 py-3 text-left font-medium">Cuándo</th>
+									<th className="px-3 py-3 text-center font-medium">Acción</th>
+								</tr>
+							</thead>
+							<tbody>
+								{borradas.map((b) => (
+									<tr key={b.id} className="border-b border-border/60 last:border-0 hover:bg-muted/40">
+										<td className="px-3 py-3">
+											<span className="block font-medium text-foreground">{b.profileName || "Sin nombre"}</span>
+											<span className="text-xs text-muted-foreground">+{b.waId}</span>
+										</td>
+										<td className="px-3 py-3 text-muted-foreground">{b.borradaPor || "—"}</td>
+										<td className="whitespace-nowrap px-3 py-3 tabular-nums text-muted-foreground">{fechaHora(b.deletedAt)}</td>
+										<td className="px-3 py-3 text-center">
+											<Button
+												size="sm"
+												variant="outline"
+												className="h-8"
+												disabled={restaurando !== null}
+												onClick={() => restaurar(b)}
+											>
+												{restaurando === b.id ? (
+													<Loader2 className="mr-1.5 h-3 w-3 animate-spin" />
+												) : (
+													<RotateCcw className="mr-1.5 h-3 w-3" />
+												)}
+												Restaurar
+											</Button>
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				</div>
+			)}
 		</div>
 	);
 }

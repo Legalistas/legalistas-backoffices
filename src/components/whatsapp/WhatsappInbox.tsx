@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ChevronDown, Loader2, MailWarning, MessageCircle, Phone, Plus, Search, Send, UserRound } from "lucide-react";
+import { ArrowLeft, ChevronDown, Loader2, MailWarning, MessageCircle, Phone, Plus, Search, Send, Trash2, UserRound } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -364,6 +364,21 @@ export default function WhatsappInbox() {
 			setAbierta(null);
 			setConversaciones((cs) => cs?.map((c) => (c.id === id ? { ...c, unreadCount: c.unreadCount || 1 } : c)) ?? cs);
 			cargarLista();
+		} catch (err) {
+			toast.error((err as Error).message);
+		}
+	};
+
+	/** Soft delete: queda guardada y recuperable desde Salida de WhatsApp (Sistemas). */
+	const borrar = async () => {
+		if (abierta === null) return;
+		if (!window.confirm("¿Borrar esta conversación de la bandeja? Queda guardada y Sistemas puede recuperarla desde Salida de WhatsApp.")) return;
+		const id = abierta;
+		try {
+			await api(`/conversations/${id}`, { method: "DELETE" });
+			setAbierta(null);
+			setConversaciones((cs) => cs?.filter((c) => c.id !== id) ?? cs);
+			toast.success("Conversación borrada");
 		} catch (err) {
 			toast.error((err as Error).message);
 		}
@@ -816,6 +831,16 @@ export default function WhatsappInbox() {
 									onClick={marcarNoLeida}
 								>
 									<MailWarning className="h-4 w-4" />
+								</Button>
+								<Button
+									variant="ghost"
+									size="icon"
+									className="shrink-0 text-destructive hover:text-destructive"
+									aria-label="Borrar conversación"
+									title="Borrar conversación (recuperable desde Salida de WhatsApp)"
+									onClick={borrar}
+								>
+									<Trash2 className="h-4 w-4" />
 								</Button>
 								{bandeja === "campanas" && (
 									<Button
