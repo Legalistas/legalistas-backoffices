@@ -50,7 +50,8 @@ function buildPrefill(s: WebContactSubmission): WebContactPrefill {
 
 export default function WebContactPage() {
 	const [tab, setTab] = useState<(typeof TABS)[number]["value"]>("PENDING");
-	const { data, loading, reject, convert } = useWebContactSubmissions(tab);
+	const { data, loading, reject, convert, analizar } =
+		useWebContactSubmissions(tab);
 	const [selected, setSelected] = useState<WebContactSubmission | null>(null);
 	const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -66,6 +67,12 @@ export default function WebContactPage() {
 		const ok = await reject(s.id);
 		if (ok) toast.success("Contacto rechazado");
 		else toast.error("Error al rechazar el contacto");
+	};
+
+	const handleAnalizar = async (s: WebContactSubmission) => {
+		const ok = await analizar(s.id);
+		if (ok) toast.success("Factibilidad analizada");
+		else toast.error("No se pudo analizar la factibilidad");
 	};
 
 	const handleLeadCreated = async (leadId: number) => {
@@ -114,6 +121,7 @@ export default function WebContactPage() {
 										submissions={data}
 										onConvert={handleConvertClick}
 										onReject={handleReject}
+										onAnalizar={handleAnalizar}
 									/>
 								)}
 							</TabsContent>

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
 	WEB_CONTACT_CONVERT_ENDPOINT,
 	WEB_CONTACT_ENDPOINT,
+	WEB_CONTACT_FACTIBILIDAD_ENDPOINT,
 	WEB_CONTACT_REJECT_ENDPOINT,
 } from "@/constant/api-endpoints";
 import type { WebContactSubmission } from "@/types/web-contact";
@@ -16,6 +17,7 @@ interface UseWebContactSubmissionsResult {
 	refresh: () => void;
 	reject: (id: number) => Promise<boolean>;
 	convert: (id: number, leadId: number) => Promise<boolean>;
+	analizar: (id: number) => Promise<boolean>;
 }
 
 export function useWebContactSubmissions(
@@ -110,5 +112,26 @@ export function useWebContactSubmissions(
 		[token, session?.user?.id, load],
 	);
 
-	return { data, loading, error, refresh: load, reject, convert };
+	const analizar = useCallback(
+		async (id: number) => {
+			if (!token) return false;
+			try {
+				const res = await fetch(WEB_CONTACT_FACTIBILIDAD_ENDPOINT(id), {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+						Authorization: `Bearer ${token}`,
+					},
+				});
+				if (!res.ok) throw new Error(`HTTP ${res.status}`);
+				await load();
+				return true;
+			} catch {
+				return false;
+			}
+		},
+		[token, load],
+	);
+
+	return { data, loading, error, refresh: load, reject, convert, analizar };
 }

@@ -656,6 +656,8 @@ export const WEB_CONTACT_REJECT_ENDPOINT = (id: number) =>
 	`${API_BASE_URL}/web-contact/${id}/reject`;
 export const WEB_CONTACT_CONVERT_ENDPOINT = (id: number) =>
 	`${API_BASE_URL}/web-contact/${id}/convert`;
+export const WEB_CONTACT_FACTIBILIDAD_ENDPOINT = (id: number) =>
+	`${API_BASE_URL}/web-contact/${id}/factibilidad`;
 
 // ============================================================================
 // REPRESENTATIVES MODULE - Seguimiento de desempeño de representantes
