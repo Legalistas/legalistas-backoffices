@@ -1,6 +1,8 @@
 "use client";
 
 import {
+	ArrowDownAZ,
+	ArrowUpAZ,
 	Edit,
 	FileText,
 	Loader2,
@@ -53,6 +55,24 @@ export default function LeadNotes({
 	const [confirmingDeleteId, setConfirmingDeleteId] = useState<number | null>(
 		null,
 	);
+	const [orden, setOrden] = useState<"nuevas" | "viejas" | "az" | "za">("nuevas");
+
+	// Notas son HTML (editor rich-text): texto plano para ordenar alfabéticamente.
+	const textoPlano = (html: string) =>
+		html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().toLocaleLowerCase("es");
+	const notasOrdenadas = [...(lead.crmNotes ?? [])].sort((a, b) => {
+		if (orden === "az") return textoPlano(a.note || "").localeCompare(textoPlano(b.note || ""), "es");
+		if (orden === "za") return textoPlano(b.note || "").localeCompare(textoPlano(a.note || ""), "es");
+		const da = +new Date(a.createdAt);
+		const db = +new Date(b.createdAt);
+		return orden === "viejas" ? da - db : db - da;
+	});
+	const ordenes: { id: typeof orden; texto: string }[] = [
+		{ id: "nuevas", texto: "Más nuevas" },
+		{ id: "viejas", texto: "Más viejas" },
+		{ id: "az", texto: "A-Z" },
+		{ id: "za", texto: "Z-A" },
+	];
 
 	const saveEditedNote = async (noteId: number) => {
 		if (!editContent.trim()) {
@@ -168,16 +188,36 @@ export default function LeadNotes({
 			)}
 
 					<div className="space-y-4">
-						<h3 className="font-medium text-lg flex items-center gap-2">
-							<FileText className="h-4 w-4" />
-							Historial de notas
-						</h3>
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<h3 className="font-medium text-lg flex items-center gap-2">
+								<FileText className="h-4 w-4" />
+								Historial de notas
+							</h3>
+							{notasOrdenadas.length > 1 && (
+								<div className="flex flex-wrap gap-1">
+									{ordenes.map((o) => (
+										<Button
+											key={o.id}
+											variant={orden === o.id ? "default" : "outline"}
+											size="sm"
+											className="h-7 gap-1 px-2 text-xs"
+											aria-pressed={orden === o.id}
+											onClick={() => setOrden(o.id)}
+										>
+											{o.id === "az" && <ArrowDownAZ className="h-3.5 w-3.5" />}
+											{o.id === "za" && <ArrowUpAZ className="h-3.5 w-3.5" />}
+											{o.texto}
+										</Button>
+									))}
+								</div>
+							)}
+						</div>
 
-						{lead.crmNotes && lead.crmNotes.length > 0 ? (
+						{notasOrdenadas.length > 0 ? (
 							<div className="space-y-4">
-								{lead.crmNotes.map((note, index) => (
+								{notasOrdenadas.map((note) => (
 									<div
-										key={index}
+										key={note.id}
 										className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg shadow-sm overflow-hidden"
 									>
 										<div className="bg-gray-50 dark:bg-gray-800 p-3 flex justify-between items-center border-b">
