@@ -14,6 +14,7 @@ import { SELLERS_ENDPOINT, WHATSAPP_ENDPOINT } from "@/constant/api-endpoints";
 import { cn } from "@/lib/utils";
 import Adjunto, { type MediaAdjunto } from "./Adjunto";
 import LeadPanel from "./LeadPanel";
+import NotasPanel from "./NotasPanel";
 import { BarraLlamada, useLlamadas } from "./LlamadaWhatsapp";
 import PlantillaForm from "./PlantillaForm";
 import { ESTADO, motivoTwilio } from "./twilio-errores";
@@ -221,6 +222,7 @@ export default function WhatsappInbox() {
 	const [esConsulta, setEsConsulta] = useState(false);
 	const [hilo, setHilo] = useState<Hilo | null>(null);
 	const [verLead, setVerLead] = useState(false);
+	const [verNotas, setVerNotas] = useState(false);
 	const leadAbierto = conversaciones?.find((c) => c.id === abierta)?.leadId ?? null;
 	const [respuesta, setRespuesta] = useState("");
 	const respuestaRef = useRef<HTMLTextAreaElement>(null);
@@ -804,7 +806,14 @@ export default function WhatsappInbox() {
 								</Button>
 								<div className="min-w-0 flex-1">
 									<div className="flex min-w-0 items-center gap-2">
-										<p className="truncate text-sm font-semibold text-foreground">{nombre(hilo.contact)}</p>
+										<button
+											type="button"
+											onClick={() => setVerNotas(true)}
+											title="Ver y escribir notas"
+											className="truncate text-left text-sm font-semibold text-foreground hover:underline"
+										>
+											{nombre(hilo.contact)}
+										</button>
 										{leadAbierto && (
 											<Button
 												size="sm"
@@ -987,6 +996,12 @@ export default function WhatsappInbox() {
 				</div>
 			</div>
 			<LeadPanel leadId={leadAbierto} open={verLead && !!leadAbierto} onOpenChange={setVerLead} />
+			<NotasPanel
+				contactId={abierta}
+				nombre={hilo ? nombre(hilo.contact) : ""}
+				open={verNotas && abierta !== null}
+				onOpenChange={setVerNotas}
+			/>
 			<BarraLlamada llamadas={llamadas} />
 		</div>
 	);
