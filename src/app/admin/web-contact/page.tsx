@@ -161,7 +161,7 @@ export default function WebContactPage() {
 	};
 
 	return (
-		<div className="mx-auto flex w-full max-w-[1800px] flex-col gap-4 p-4 md:p-6">
+		<div className="mx-auto flex w-full max-w-[1800px] flex-col gap-4 p-3 md:px-4 md:py-5">
 			<header className="flex items-center gap-3">
 				<div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
 					<MessageSquare className="size-5 text-primary" />
@@ -194,7 +194,7 @@ export default function WebContactPage() {
 						Exportar a Excel
 					</Button>
 				</CardHeader>
-				<CardContent>
+				<CardContent className="px-2 md:px-3">
 					<Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
 						<TabsList>
 							{TABS.map((t) => (
