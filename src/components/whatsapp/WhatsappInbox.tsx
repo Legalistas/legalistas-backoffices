@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ChevronDown, Loader2, MailWarning, MessageCircle, Phone, Plus, Search, Send, Trash2, UserRound } from "lucide-react";
+import { ArrowLeft, ChevronDown, Loader2, MailWarning, MessageCircle, Phone, Pin, PinOff, Plus, Search, Send, Trash2, UserRound } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -50,6 +50,8 @@ interface Mensaje {
 	sentBy: { name: string } | null;
 	/** Set on the automatic replies (out of hours, greeting). */
 	autoReply: string | null;
+	/** Fijado en la conversación (como WhatsApp); null = no fijado. */
+	pinnedAt: string | null;
 }
 
 interface Hilo {
@@ -423,6 +425,26 @@ export default function WhatsappInbox() {
 		} finally {
 			setEnviando(false);
 		}
+	};
+
+	/** Fija o desfija un mensaje (como WhatsApp). */
+	const fijar = async (messageId: number) => {
+		try {
+			const r = await api<{ data: { id: number; pinnedAt: string | null } }>(
+				`/conversations/${abierta}/messages/${messageId}/pin`,
+				{ method: "POST" },
+			);
+			setHilo((h) =>
+				h ? { ...h, messages: h.messages.map((m) => (m.id === messageId ? { ...m, pinnedAt: r.data.pinnedAt } : m)) } : h,
+			);
+		} catch (err) {
+			toast.error((err as Error).message);
+		}
+	};
+
+	/** Lleva la vista al mensaje fijado. */
+	const irAlMensaje = (messageId: number) => {
+		document.getElementById(`msg-${messageId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
 	};
 
 	const pedirPermiso = async () => {
@@ -921,7 +943,35 @@ export default function WhatsappInbox() {
 									);
 								})()}
 							</div>
-							<div className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-muted/30 px-4 py-4">
+							{hilo.messages.some((m) => m.pinnedAt) && (
+									<div className="space-y-1 border-b border-border bg-amber-50 px-4 py-2 dark:bg-amber-900/20">
+										{hilo.messages
+											.filter((m) => m.pinnedAt)
+											.map((m) => (
+												<div key={m.id} className="flex items-center gap-2 text-xs">
+													<Pin className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
+													<button
+														type="button"
+														onClick={() => irAlMensaje(m.id)}
+														className="min-w-0 flex-1 truncate text-left text-foreground hover:underline"
+														title="Ir al mensaje fijado"
+													>
+														{m.body || (m.media?.length ? "📎 Adjunto" : "Mensaje")}
+													</button>
+													<button
+														type="button"
+														onClick={() => fijar(m.id)}
+														aria-label="Desfijar"
+														title="Desfijar"
+														className="shrink-0 text-muted-foreground hover:text-foreground"
+													>
+														<PinOff className="h-3.5 w-3.5" />
+													</button>
+												</div>
+											))}
+									</div>
+								)}
+								<div className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-muted/30 px-4 py-4">
 								{(() => {
 										const q = busquedaMsj.trim().toLowerCase();
 										const mensajes = q
@@ -934,7 +984,7 @@ export default function WhatsappInbox() {
 												</p>
 											);
 										return mensajes.map((m) => (
-									<div key={m.id} className={cn("flex", m.direction === "OUTBOUND" ? "justify-end" : "justify-start")}>
+									<div key={m.id} id={`msg-${m.id}`} className={cn("group flex", m.direction === "OUTBOUND" ? "justify-end" : "justify-start")}>
 										<div
 											className={cn(
 												"max-w-[80%] rounded-lg px-3 py-2 text-sm shadow-sm",
@@ -954,6 +1004,18 @@ export default function WhatsappInbox() {
 												/>
 											))}
 											<p className="mt-1 text-right text-[11px] text-muted-foreground">
+												<button
+													type="button"
+													onClick={() => fijar(m.id)}
+													aria-label={m.pinnedAt ? "Desfijar mensaje" : "Fijar mensaje"}
+													title={m.pinnedAt ? "Desfijar mensaje" : "Fijar mensaje"}
+													className={cn(
+														"mr-1 align-middle transition-opacity hover:text-foreground",
+														m.pinnedAt ? "text-amber-600 dark:text-amber-400" : "opacity-0 group-hover:opacity-100",
+													)}
+												>
+													{m.pinnedAt ? <PinOff className="inline h-3 w-3" /> : <Pin className="inline h-3 w-3" />}
+												</button>
 												{m.direction === "OUTBOUND" &&
 													(m.autoReply === "BOT"
 														? "Bot de Potenciales · "
