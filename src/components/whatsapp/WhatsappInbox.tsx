@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmojiPicker } from "@/components/common/EmojiPicker";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -180,6 +181,33 @@ const fechaHora = (d: string | Date) =>
 	new Date(d).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 const nombre = (c: { profileName: string | null; waId: string }) => c.profileName || `+${c.waId}`;
+
+// Avatar: inicial + color fijo por contacto (WhatsApp/Twilio no expone la foto
+// real de perfil). El color se deriva del número para que no cambie.
+const COLORES_AVATAR = [
+	"bg-rose-500",
+	"bg-orange-500",
+	"bg-amber-500",
+	"bg-emerald-500",
+	"bg-teal-500",
+	"bg-sky-500",
+	"bg-indigo-500",
+	"bg-violet-500",
+	"bg-fuchsia-500",
+	"bg-pink-500",
+];
+const colorAvatar = (seed: string) => {
+	let h = 0;
+	for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+	return COLORES_AVATAR[h % COLORES_AVATAR.length];
+};
+const inicial = (c: { profileName: string | null; waId: string }) =>
+	(c.profileName?.trim()?.[0] || c.waId.slice(-2, -1) || "?").toUpperCase();
+const AvatarContacto = ({ c, size }: { c: { profileName: string | null; waId: string }; size?: "default" | "sm" | "lg" }) => (
+	<Avatar size={size} className="shrink-0">
+		<AvatarFallback className={cn("font-medium text-white", colorAvatar(c.waId))}>{inicial(c)}</AvatarFallback>
+	</Avatar>
+);
 
 /** Today: the time; otherwise dd/mm. */
 const cuando = (iso: string | null) => {
@@ -498,6 +526,7 @@ export default function WhatsappInbox() {
 				abierta === c.id && "bg-muted",
 			)}
 		>
+			<AvatarContacto c={c} />
 			<div className="min-w-0 flex-1">
 				<div className="flex items-baseline justify-between gap-2">
 					<span className={cn("truncate text-sm", c.unreadCount ? "font-semibold" : "font-medium")}>
@@ -831,6 +860,7 @@ export default function WhatsappInbox() {
 								>
 									<ArrowLeft className="h-4 w-4" />
 								</Button>
+								<AvatarContacto c={hilo.contact} size="lg" />
 								<div className="min-w-0 flex-1">
 									<div className="flex min-w-0 items-center gap-2">
 										<button
