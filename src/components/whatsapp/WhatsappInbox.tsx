@@ -33,6 +33,8 @@ interface Conversacion {
 	potencial: string | null;
 	/** "Campañas y agendas": the campaign it got (the chosen one, or the last); null = agenda only. */
 	campana?: { id: number; nombre: string } | null;
+	/** Our number in this conversation (digits), to tell lines apart. */
+	linea: string | null;
 	lastMessage: { body: string | null; direction: "INBOUND" | "OUTBOUND"; hasMedia: boolean } | null;
 }
 
@@ -143,6 +145,13 @@ const LINEAS = [
 	{ valor: "5491126762939", texto: "11 2676-2939 (clientes y automatizaciones)" },
 ] as const;
 type Linea = (typeof LINEAS)[number]["valor"];
+/** Short label of the line a conversation came in on, for the list badge. */
+const LINEA_NOMBRE = new Map<string, string>(LINEAS.map((l) => [l.valor, l.texto]));
+const etiquetaLinea = (linea: string | null) => {
+	if (!linea) return null;
+	const t = LINEA_NOMBRE.get(linea);
+	return t ? t.replace(/\s*\(.*$/, "") : `+${linea}`;
+};
 
 /** Badge of a Potenciales consultation (FACTIBLE already shows "Lead"). */
 const POTENCIAL: Record<string, string> = {
@@ -457,6 +466,11 @@ export default function WhatsappInbox() {
 						{c.potencial && POTENCIAL[c.potencial] && (
 							<span className="ml-1.5 rounded bg-amber-100 px-1.5 py-px align-middle text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
 								{POTENCIAL[c.potencial]}
+							</span>
+						)}
+						{etiquetaLinea(c.linea) && (
+							<span className="ml-1.5 rounded bg-violet-100 px-1.5 py-px align-middle text-[10px] font-semibold text-violet-800 dark:bg-violet-900/40 dark:text-violet-300">
+								{etiquetaLinea(c.linea)}
 							</span>
 						)}
 					</span>
