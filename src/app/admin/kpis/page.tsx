@@ -19,8 +19,6 @@ import AccountingKpiGuide from "@/components/kpis/AccountingKpiGuide";
 import KpiMatrix from "@/components/kpis/KpiMatrix";
 import KpiSummary from "@/components/kpis/KpiSummary";
 import ManualKpiPanel from "@/components/kpis/ManualKpiPanel";
-import SalesSummaryCards from "@/components/kpis/SalesSummaryCards";
-import WonLeadsByPerson from "@/components/kpis/WonLeadsByPerson";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -463,14 +461,6 @@ export default function KpisPage() {
 						)}
 					</div>
 
-					{/* Ventas: summary cards on top, same period as the board (year, or the month in the weekly view). */}
-					{department === "sales" && (
-						<SalesSummaryCards
-							year={year}
-							month={matrixGranularity === "week" ? month : undefined}
-						/>
-					)}
-
 					<KpiMatrix
 						year={year}
 						sections={active.sections}
@@ -486,15 +476,6 @@ export default function KpisPage() {
 					/>
 
 					{department === "accounting" && <AccountingKpiGuide />}
-
-					{department === "sales" && (
-						/* Ganadas por persona (requerimiento de Ventas, 02/12/2026).
-						   Oportunidades activas y Consultas por provincia se sacaron el 15/12/2026. */
-						<WonLeadsByPerson
-							year={year}
-							month={matrixGranularity === "week" ? month : undefined}
-						/>
-					)}
 				</>
 			)}
 
