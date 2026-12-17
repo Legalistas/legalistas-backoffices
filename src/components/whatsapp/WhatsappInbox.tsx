@@ -144,8 +144,8 @@ const agrupar = (cs: Conversacion[], campanas: CampanaBandeja[]): Grupo[] => {
 /** Our WhatsApp numbers (backend inbox.service, `linea`); "" = all of them. */
 const LINEAS = [
 	{ valor: "", texto: "Todas las líneas" },
-	{ valor: "5491181240000", texto: "11 8124-0000 (pauta y orgánicas)" },
-	{ valor: "5491126762939", texto: "11 2676-2939 (clientes y automatizaciones)" },
+	{ valor: "5491181240000", texto: "11 8124-0000 (en pausa)" },
+	{ valor: "5491126762939", texto: "11 2676-2939 (principal: pautas, bot y clientes)" },
 ] as const;
 type Linea = (typeof LINEAS)[number]["valor"];
 /** Short label of the line a conversation came in on, for the list badge. */
