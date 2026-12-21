@@ -1,6 +1,7 @@
 "use client";
 
 import {
+	Bot,
 	CheckCircle2,
 	HelpCircle,
 	Loader2,
@@ -142,6 +143,26 @@ function Factibilidad({
 	);
 }
 
+// El bot de WhatsApp ya la sigue (o ya la cerró): para que Ventas no la atienda dos veces.
+const BOT_TEXTO: Record<string, string> = {
+	BOT: "La sigue el bot por WhatsApp",
+	TOMADA: "Bot: la tomó una persona",
+	FACTIBLE: "Bot: pasó al CRM",
+	DUDOSA: "Bot: dudosa, revisar en Potenciales",
+	NO_FACTIBLE: "Bot: no factible",
+	FUERA_DE_ALCANCE: "Bot: fuera de alcance",
+};
+
+function BotEstado({ s }: { s: WebContactSubmission }) {
+	if (!s.bot) return null;
+	return (
+		<p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-sky-700">
+			<Bot className="h-3.5 w-3.5" />
+			{BOT_TEXTO[s.bot.estado] ?? `Bot: ${s.bot.estado}`}
+		</p>
+	);
+}
+
 export function WebContactTable({
 	submissions,
 	onConvert,
@@ -206,6 +227,7 @@ export function WebContactTable({
 								</TableCell>
 								<TableCell>
 									<Factibilidad s={s} onAnalizar={onAnalizar} />
+									<BotEstado s={s} />
 								</TableCell>
 								<TableCell className="text-right">
 									{s.status === "PENDING" ? (

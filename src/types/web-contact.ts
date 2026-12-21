@@ -23,5 +23,7 @@ export interface WebContactSubmission {
 	factible: "SI" | "NO" | "DUDOSO" | null;
 	factibilidadMotivo: string | null;
 	factibilidadAt: string | null;
+	/** Su celular ya es una consulta de Potenciales (el bot la sigue o ya pasó): estado de esa consulta. */
+	bot: { estado: string; leadId: number | null } | null;
 	createdAt: string;
 }
