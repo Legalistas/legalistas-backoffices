@@ -7,7 +7,7 @@ const NORMAL_MS = 60_000;
 const CAIDO_MS = 10_000;
 const CONFIRMAR_MS = 5_000;
 
-/** Pantalla de mantenimiento: aparece sola si el backend no responde y se va cuando vuelve. */
+/** Pantalla de mantenimiento: aparece sola si el backend no responde o el sitio está cerrado, y se va cuando vuelve. */
 export default function Mantenimiento() {
 	const [caido, setCaido] = useState(false);
 
@@ -62,8 +62,10 @@ export default function Mantenimiento() {
 		};
 	}, []);
 
-	if (!caido) return null;
+	return caido ? <PantallaMantenimiento /> : null;
+}
 
+export function PantallaMantenimiento() {
 	return (
 		<div
 			role="alertdialog"
