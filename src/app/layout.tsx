@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Outfit } from "next/font/google";
 import "./globals.css";
+import Mantenimiento from "@/components/common/Mantenimiento";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { Providers } from "./providers";
 
@@ -46,6 +47,7 @@ export default function RootLayout({
 			<body className={`${outfit.variable} font-sans dark:bg-gray-900 antialiased`}>
 				<ThemeProvider>
 					<Providers>{children}</Providers>
+					<Mantenimiento />
 				</ThemeProvider>
 			</body>
 		</html>
